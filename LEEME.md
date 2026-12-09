@@ -1,12 +1,10 @@
 # Mi gastación
 
-App para registrar gastos quincenales en pesos colombianos (COP). Se instala en el iPhone desde Safari y se sincroniza con Google Sheets.
+App para registrar tus gastos por **ciclos de pago**, en pesos colombianos (COP). Se instala en el iPhone desde Safari y se sincroniza con Google Sheets.
 
-- Las quincenas van del 1 al 15 y del 16 a fin de mes.
-- Todos los gastos van en una sola lista, sin categorías.
-- El ingreso de cada quincena lo anotas tú (toca "Ingreso").
-- Los gastos fijos se agregan solos al inicio de su quincena.
-- Los gráficos muestran las últimas 6 quincenas (fijos frente a otros gastos, comparados con el ingreso).
+- **Cada pago abre un ciclo nuevo.** Tocas **💰 Me pagaron**, escribes el saldo con el que arrancas ese día, y desde ahí se descuentan los gastos hasta el siguiente pago.
+- **Deudas:** tus compromisos de cada mes, con su cuota y su día de pago. La app muestra cuáles vencen pronto y cuáles ya pagaste en este ciclo. Con **Pagar** el pago se registra como gasto del ciclo. Lo que dejas para el otro pago no se descuenta.
+- **Gráficos:** los últimos 6 ciclos, con deudas y otros gastos comparados con el saldo inicial.
 - Funciona sin internet y sincroniza cuando vuelve la conexión.
 
 ---
@@ -27,7 +25,7 @@ App para registrar gastos quincenales en pesos colombianos (COP). Se instala en 
 >
 > Si algún día cambias el código del script, haz **Implementar → Gestionar implementaciones → ✏️ → Versión: Nueva versión**. Así la URL sigue siendo la misma.
 
-La hoja tendrá las pestañas **Resumen** (una fila por quincena, para que la leas tú), **Gastos**, **Ingresos** y **Fijos**. No borres las columnas `id`, `updatedAt` ni `deleted`, porque la app las usa para sincronizar. Los registros que borras en la app quedan marcados con `deleted = TRUE`.
+La hoja tendrá las pestañas **Resumen** (una fila por ciclo de pago, para que la leas tú), **Gastos**, **Ciclos** y **Deudas**. No borres las columnas `id`, `updatedAt` ni `deleted`, porque la app las usa para sincronizar. Los registros que borras en la app quedan marcados con `deleted = TRUE`.
 
 ## Paso 2 · Publicar la app en GitHub Pages (gratis)
 
@@ -43,15 +41,21 @@ La hoja tendrá las pestañas **Resumen** (una fila por quincena, para que la le
 3. Abre la app desde el nuevo ícono **Mi gastación**.
 4. Ve a **Ajustes**, pega la URL `/exec` del paso 1 y toca **Guardar y probar**. Debe aparecer "Sincronizado con Google Sheets ✓".
 
+## Actualizar el código de Google (cuando cambia Code.gs)
+
+1. En la hoja, ve a **Extensiones → Apps Script**, borra todo el código y pega el nuevo `apps-script/Code.gs`. Guarda.
+2. Haz clic en **Implementar → Gestionar implementaciones**, luego en el lápiz ✏️, y en **Versión** elige **Nueva versión**. Haz clic en **Implementar**.
+3. La URL `/exec` no cambia.
+
 ## Uso diario
 
-- **＋** agrega un gasto: monto, fecha (por defecto hoy) y una descripción opcional.
-- Si tocas un gasto, puedes editarlo o eliminarlo.
-- **Ingreso** sirve para anotar lo que recibiste en esa quincena.
-- Con las flechas **‹ ›** ves las quincenas anteriores. Si tocas la fecha, vuelves a la actual.
-- En la pestaña **Fijos** anotas el arriendo, los servicios, las suscripciones, etc., y la quincena en que se pagan (1ª, 2ª o ambas).
+- **💰 Me pagaron:** el día que te pagan, empieza un ciclo nuevo con tu saldo de ese día.
+- **＋** agrega un gasto: monto, fecha (por defecto hoy) y descripción. Hay botones rápidos de +5 mil, +10 mil, etc.
+- Si tocas un gasto, puedes editarlo o eliminarlo. Si tocas **Saldo inicial**, puedes corregir el ciclo.
+- Con las flechas **‹ ›** ves los ciclos anteriores. Si tocas la fecha, vuelves al actual.
+- En **Deudas**, toca **Pagar** cuando pagues una. Al tocar la deuda puedes editar su cuota o su día, o marcarla como terminada.
 - El indicador de arriba a la derecha muestra el estado de la sincronización: verde es sincronizado, naranja es pendiente y rojo es error.
-- En **Ajustes → Respaldo** puedes exportar los gastos a CSV para Excel o guardar un respaldo completo.
+- En **Ajustes → Respaldo** puedes exportar a CSV para Excel o guardar un respaldo completo.
 
 ## Actualizar la app
 

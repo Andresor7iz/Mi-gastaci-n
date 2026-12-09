@@ -1,17 +1,20 @@
 /**
- * Gastos Quincena — conector con Google Sheets.
+ * Mi gastación — conector con Google Sheets (versión 2: ciclos de pago y deudas).
  * Pega este código en la hoja: Extensiones > Apps Script, y publícalo como
  * "Aplicación web" (Ejecutar como: Yo · Usuarios con acceso: Cualquiera).
+ * Si ya estaba publicado: Implementar > Gestionar implementaciones > ✏️ > Versión: Nueva versión.
  *
  * La app envía todos sus registros; aquí se combinan con los de la hoja
  * (gana la versión más reciente según updatedAt) y se devuelve el resultado.
  */
 
+var VERSION = 2;
 var TABS = {
-  Gastos:   { key: 'gastos',   cols: ['id', 'fecha', 'monto', 'nota', 'fijoId', 'updatedAt', 'deleted'] },
-  Ingresos: { key: 'ingresos', cols: ['id', 'periodo', 'monto', 'nota', 'updatedAt', 'deleted'] },
-  Fijos:    { key: 'fijos',    cols: ['id', 'nombre', 'monto', 'mitad', 'activo', 'updatedAt', 'deleted'] }
+  Gastos: { key: 'gastos', cols: ['id', 'fecha', 'monto', 'nota', 'deudaId', 'cicloId', 'updatedAt', 'deleted'] },
+  Ciclos: { key: 'ciclos', cols: ['id', 'fecha', 'monto', 'nota', 'updatedAt', 'deleted'] },
+  Deudas: { key: 'deudas', cols: ['id', 'nombre', 'monto', 'dia', 'activa', 'updatedAt', 'deleted'] }
 };
+var TEXTO = ['id', 'nota', 'nombre', 'deudaId', 'cicloId'];
 
 function doGet() {
   return responder_(sincronizar_({}));
@@ -32,31 +35,36 @@ function doPost(e) {
 
 function sincronizar_(body) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var out = { ok: true };
+  var out = { ok: true, version: VERSION };
   for (var nombre in TABS) {
     var t = TABS[nombre];
     out[t.key] = sincronizarHoja_(ss, nombre, t.cols, body[t.key] || []);
   }
+  limpiarHojasViejas_(ss);
   actualizarResumen_(ss, out);
   return out;
 }
+
+function esVerdad_(v) { return v === true || v === 'TRUE' || v === 'true'; }
 
 function sincronizarHoja_(ss, nombre, cols, entrantes) {
   var sh = ss.getSheetByName(nombre) || ss.insertSheet(nombre);
   var tz = ss.getSpreadsheetTimeZone();
   var mapa = {};
-  var ultima = sh.getLastRow();
-  if (ultima > 1) {
-    var valores = sh.getRange(2, 1, ultima - 1, cols.length).getValues();
-    valores.forEach(function (fila) {
+  var ultima = sh.getLastRow(), ancho = sh.getLastColumn();
+  if (ultima > 1 && ancho > 0) {
+    // Se lee por nombre de columna, así sobrevive a cambios de orden.
+    var datos = sh.getRange(1, 1, ultima, ancho).getValues();
+    var cab = datos[0].map(String);
+    for (var r = 1; r < datos.length; r++) {
       var o = {};
-      cols.forEach(function (c, i) {
-        var v = fila[i];
+      cab.forEach(function (c, i) {
+        var v = datos[r][i];
         if (v instanceof Date) v = Utilities.formatDate(v, tz, 'yyyy-MM-dd');
-        o[c] = v;
+        if (c) o[c] = v;
       });
       if (o.id) mapa[o.id] = o;
-    });
+    }
   }
   entrantes.forEach(function (o) {
     if (!o || !o.id) return;
@@ -66,63 +74,79 @@ function sincronizarHoja_(ss, nombre, cols, entrantes) {
 
   var registros = Object.keys(mapa).map(function (k) { return mapa[k]; });
   registros.sort(function (a, b) {
-    return String(a.fecha || a.periodo || a.nombre || '').localeCompare(String(b.fecha || b.periodo || b.nombre || ''));
+    return String(a.fecha || a.nombre || '').localeCompare(String(b.fecha || b.nombre || '')) || String(a.id).localeCompare(String(b.id));
   });
   var filas = registros.map(function (o) {
     return cols.map(function (c) {
       var v = o[c];
+      if (c === 'deleted') return esVerdad_(v);
+      if (c === 'activa') return !(v === false || v === 'FALSE' || v === 'false');
       if (v === undefined || v === null) return '';
-      if (c === 'deleted' || c === 'activo') return v === true || v === 'TRUE' || v === 'true';
-      if (c === 'monto' || c === 'updatedAt') return Number(v) || 0;
+      if (c === 'monto' || c === 'updatedAt' || c === 'dia') return Number(v) || 0;
       return v;
     });
   });
 
-  sh.clearContents();
+  sh.clear();
   sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
   sh.setFrozenRows(1);
   if (filas.length) {
-    // Columnas de texto en formato texto para que Sheets no las convierta.
     cols.forEach(function (c, i) {
-      if (c === 'id' || c === 'periodo' || c === 'nota' || c === 'nombre' || c === 'fijoId' || c === 'mitad') {
-        sh.getRange(2, i + 1, filas.length, 1).setNumberFormat('@');
-      }
-      if (c === 'monto') sh.getRange(2, i + 1, filas.length, 1).setNumberFormat('$#,##0');
-      if (c === 'fecha') sh.getRange(2, i + 1, filas.length, 1).setNumberFormat('yyyy-mm-dd');
+      var rango = sh.getRange(2, i + 1, filas.length, 1);
+      if (TEXTO.indexOf(c) >= 0) rango.setNumberFormat('@');
+      if (c === 'monto') rango.setNumberFormat('$#,##0');
+      if (c === 'fecha') rango.setNumberFormat('yyyy-mm-dd');
     });
     sh.getRange(2, 1, filas.length, cols.length).setValues(filas);
   }
   return registros;
 }
 
-/** Pestaña "Resumen" legible: una fila por quincena. Solo se escribe, la app no la lee. */
+/** Borra las pestañas de la versión 1 (Ingresos, Fijos) si están vacías. */
+function limpiarHojasViejas_(ss) {
+  ['Ingresos', 'Fijos'].forEach(function (n) {
+    var sh = ss.getSheetByName(n);
+    if (sh && sh.getLastRow() <= 1 && ss.getSheets().length > 1) ss.deleteSheet(sh);
+  });
+}
+
+/** Pestaña "Resumen" legible: una fila por ciclo de pago. Solo se escribe, la app no la lee. */
 function actualizarResumen_(ss, datos) {
-  var res = {};
-  function q(p) { if (!res[p]) res[p] = { ingreso: 0, fijos: 0, otros: 0 }; return res[p]; }
+  var ciclos = datos.ciclos.filter(function (c) { return !esVerdad_(c.deleted); })
+    .sort(function (a, b) { return String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id)); });
+  var ids = {};
+  ciclos.forEach(function (c) { ids[c.id] = { c: c, deudas: 0, otros: 0, n: 0 }; });
+  var sinCiclo = { deudas: 0, otros: 0, n: 0 };
   datos.gastos.forEach(function (g) {
-    if (g.deleted === true || g.deleted === 'TRUE' || g.deleted === 'true') return;
-    var f = String(g.fecha).slice(0, 10).split('-');
-    var p = f[0] + '-' + f[1] + '-Q' + (Number(f[2]) <= 15 ? 1 : 2);
-    if (g.fijoId) q(p).fijos += Number(g.monto) || 0; else q(p).otros += Number(g.monto) || 0;
+    if (esVerdad_(g.deleted)) return;
+    var cid = g.cicloId && ids[g.cicloId] ? g.cicloId : null;
+    if (!cid) {
+      var f = String(g.fecha).slice(0, 10);
+      ciclos.forEach(function (c) { if (String(c.fecha) <= f) cid = c.id; });
+    }
+    var acc = cid ? ids[cid] : sinCiclo;
+    var m = Number(g.monto) || 0;
+    if (g.deudaId) acc.deudas += m; else acc.otros += m;
+    acc.n++;
   });
-  datos.ingresos.forEach(function (i) {
-    if (i.deleted === true || i.deleted === 'TRUE' || i.deleted === 'true') return;
-    q(String(i.periodo)).ingreso += Number(i.monto) || 0;
+  var filas = [];
+  ciclos.forEach(function (c, i) {
+    var a = ids[c.id], sig = ciclos[i + 1];
+    var total = a.deudas + a.otros, ini = Number(c.monto) || 0;
+    filas.push([String(c.fecha), sig ? String(sig.fecha) : 'ciclo actual', ini, a.deudas, a.otros, total, ini - total, a.n]);
   });
-  var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  var filas = Object.keys(res).sort().reverse().map(function (p) {
-    var y = Number(p.slice(0, 4)), m = Number(p.slice(5, 7)), qn = p.slice(-1);
-    var fin = qn === '1' ? 15 : new Date(y, m, 0).getDate();
-    var r = res[p], total = r.fijos + r.otros;
-    return [(qn === '1' ? '1' : '16') + '–' + fin + ' ' + meses[m - 1] + ' ' + y, r.ingreso, r.fijos, r.otros, total, r.ingreso - total];
-  });
+  if (sinCiclo.n) filas.unshift(['(sin ciclo)', '', 0, sinCiclo.deudas, sinCiclo.otros, sinCiclo.deudas + sinCiclo.otros, 0, sinCiclo.n]);
+  filas.reverse();
+
   var sh = ss.getSheetByName('Resumen') || ss.insertSheet('Resumen', 0);
-  sh.clearContents();
-  sh.getRange(1, 1, 1, 6).setValues([['Quincena', 'Ingreso', 'Fijos', 'Otros', 'Total gastado', 'Saldo']]).setFontWeight('bold');
+  sh.clear();
+  var cab = ['Inicio del ciclo', 'Siguiente pago', 'Saldo inicial', 'Deudas', 'Otros gastos', 'Total gastado', 'Disponible', 'N.º gastos'];
+  sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold');
   sh.setFrozenRows(1);
   if (filas.length) {
-    sh.getRange(2, 1, filas.length, 6).setValues(filas);
-    sh.getRange(2, 2, filas.length, 5).setNumberFormat('$#,##0');
+    sh.getRange(2, 1, filas.length, 2).setNumberFormat('@');
+    sh.getRange(2, 1, filas.length, cab.length).setValues(filas);
+    sh.getRange(2, 3, filas.length, 5).setNumberFormat('$#,##0');
   }
 }
 

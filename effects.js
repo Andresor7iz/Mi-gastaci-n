@@ -56,7 +56,7 @@
   }
 
   /* ---------- Onda dentro del elemento tocado ---------- */
-  const TOCABLES = '.btn, .item, .fab, .tabs button, .flecha, .mini.ingreso, .seg span, .sync-pill, .rapidos button';
+  const TOCABLES = '.btn, .btn-pago, .item, .fab, .tabs button, .flecha, .mini.ingreso, .seg span, .sync-pill, .rapidos button';
   document.addEventListener('pointerdown', e => {
     if (reducir) return;
     const el = e.target.closest(TOCABLES);

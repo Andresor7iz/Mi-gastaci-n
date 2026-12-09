@@ -49,9 +49,9 @@
         <div class="barra" role="progressbar" aria-label="Porcentaje del ingreso gastado"><div id="rBarra"></div></div>
         <p class="sub" id="rSub"></p>
         <div class="fila-res">
-          <button class="mini ingreso" id="btnIngreso" type="button">
-            <span class="lbl">Ingreso <svg class="lapiz" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></span>
-            <span class="val" id="rIngreso"></span>
+          <button class="mini ingreso" id="btnInicial" type="button">
+            <span class="lbl" id="lblInicial">Saldo inicial <svg class="lapiz" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></span>
+            <span class="val" id="rInicial"></span>
           </button>
           <div class="mini gastado">
             <span class="lbl">Gastado</span>
@@ -61,27 +61,37 @@
       </div>
     </div>
 
+    <button class="btn-pago" id="btnPago" type="button">
+      <span class="ico" aria-hidden="true">💰</span>
+      <span class="txt"><b>Me pagaron</b><small>Iniciar un nuevo ciclo con tu saldo de hoy</small></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+
     <h2 class="sec">Gastos <span id="nGastos" class="cuenta"></span></h2>
     <div id="lista" class="lista"></div>
   </section>
 
-  <!-- FIJOS -->
-  <section id="v-fijos" class="vista">
-    <p class="ayuda">Los gastos fijos se agregan solos a la lista el primer día de la quincena que elijas. Después puedes editarlos o borrarlos como cualquier gasto.</p>
-    <div class="totales-fijos" id="totFijos"></div>
-    <div id="listaFijos" class="lista"></div>
-    <button class="btn primario ancho" id="btnNuevoFijo" type="button">＋ Nuevo gasto fijo</button>
+  <!-- DEUDAS -->
+  <section id="v-deudas" class="vista">
+    <p class="ayuda">Tus compromisos de cada mes. Toca <b>Pagar</b> cuando pagues una: se registra como gasto del ciclo actual. Si la dejas para el otro pago, no se descuenta nada.</p>
+    <div class="totales-fijos" id="totDeudas"></div>
+    <div id="listaDeudas" class="lista"></div>
+    <button class="btn primario ancho" id="btnNuevaDeuda" type="button">＋ Nueva deuda</button>
+    <details class="terminadas" id="terminadas" hidden>
+      <summary>Deudas terminadas (<span id="nTerminadas">0</span>)</summary>
+      <div id="listaTerminadas" class="lista"></div>
+    </details>
   </section>
 
   <!-- GRÁFICOS -->
   <section id="v-graficos" class="vista">
     <div class="card">
-      <h2 class="sec sin-m">Gasto por quincena</h2>
-      <p class="muted peq">Últimas 6 quincenas. Toca una barra para ver el detalle.</p>
+      <h2 class="sec sin-m">Gasto por ciclo</h2>
+      <p class="muted peq">Últimos 6 ciclos de pago. Toca una barra para ver el detalle.</p>
       <div class="leyenda">
-        <span><i class="sw s1"></i>Fijos</span>
+        <span><i class="sw s1"></i>Deudas</span>
         <span><i class="sw s2"></i>Otros gastos</span>
-        <span><i class="sw ing"></i>Ingreso</span>
+        <span><i class="sw ing"></i>Saldo inicial</span>
       </div>
       <div id="grafico" class="grafico"></div>
       <div id="tip" class="tip" hidden></div>
@@ -113,7 +123,7 @@
         <label class="btn">Importar respaldo<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
       </div>
     </div>
-    <p class="muted peq centro">Mi gastación · v1.2 · Valores en pesos colombianos (COP)</p>
+    <p class="muted peq centro">Mi gastación · v2.0 · Valores en pesos colombianos (COP)</p>
   </section>
 </main>
 
@@ -122,7 +132,7 @@
 <nav class="tabs" id="tabs">
   <span class="indicador" id="indicador" aria-hidden="true"></span>
   <button data-v="inicio" class="activa" type="button"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Inicio</span></button>
-  <button data-v="fijos" type="button"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg><span>Fijos</span></button>
+  <button data-v="deudas" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18M7 15h4"/></svg><span>Deudas</span></button>
   <button data-v="graficos" type="button"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg><span>Gráficos</span></button>
   <button data-v="ajustes" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Ajustes</span></button>
 </nav>
@@ -156,19 +166,23 @@
   </form>
 </dialog>
 
-<!-- Diálogo ingreso -->
-<dialog id="dIngreso" class="hoja">
-  <form method="dialog" id="fIngreso">
+<!-- Diálogo ciclo (Me pagaron) -->
+<dialog id="dCiclo" class="hoja">
+  <form method="dialog" id="fCiclo">
     <span class="asa" aria-hidden="true"></span>
-    <h3>Ingreso de la quincena</h3>
-    <p class="muted peq" id="iPeriodo"></p>
-    <label>Monto recibido
-      <input id="iMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0">
+    <h3 id="dCicloT">💰 Me pagaron</h3>
+    <p class="muted peq hint" id="cHint"></p>
+    <label>Saldo con el que arrancas
+      <input id="cMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0">
+    </label>
+    <label>Fecha del pago
+      <input id="cFecha" type="date" required>
     </label>
     <label>Nota (opcional)
-      <input id="iNota" type="text" placeholder="Ej: sueldo + horas extra" autocomplete="off">
+      <input id="cNota" type="text" placeholder="Ej: quincena + prima" autocomplete="off">
     </label>
     <div class="botones">
+      <button class="btn peligro" id="cBorrar" type="button" hidden>Eliminar</button>
       <span class="flex"></span>
       <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
       <button class="btn primario" value="ok" type="submit">Guardar</button>
@@ -176,25 +190,23 @@
   </form>
 </dialog>
 
-<!-- Diálogo fijo -->
-<dialog id="dFijo" class="hoja">
-  <form method="dialog" id="fFijo">
+<!-- Diálogo deuda -->
+<dialog id="dDeuda" class="hoja">
+  <form method="dialog" id="fDeuda">
     <span class="asa" aria-hidden="true"></span>
-    <h3 id="dFijoT">Nuevo gasto fijo</h3>
+    <h3 id="dDeudaT">Nueva deuda</h3>
     <label>Nombre
-      <input id="fNombre" type="text" placeholder="Ej: arriendo, internet…" required autocomplete="off">
+      <input id="dNombre" type="text" placeholder="Ej: TC Visa Oro, crédito BBVA…" autocomplete="off">
     </label>
-    <label>Monto
-      <input id="fMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" required>
+    <label>Cuota
+      <input id="dMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0">
     </label>
-    <fieldset class="seg">
-      <legend>¿En qué quincena se paga?</legend>
-      <label><input type="radio" name="mitad" value="1" checked><span>1ª (1–15)</span></label>
-      <label><input type="radio" name="mitad" value="2"><span>2ª (16–fin)</span></label>
-      <label><input type="radio" name="mitad" value="ambas"><span>Ambas</span></label>
-    </fieldset>
+    <label>Día de pago de cada mes
+      <input id="dDia" type="text" inputmode="numeric" placeholder="Ej: 10" maxlength="2" autocomplete="off">
+    </label>
+    <label class="check" id="dTerminadaFila"><input id="dTerminada" type="checkbox"> Deuda terminada (ya no se paga)</label>
     <div class="botones">
-      <button class="btn peligro" id="fBorrar" type="button" hidden>Eliminar</button>
+      <button class="btn peligro" id="dBorrar" type="button" hidden>Eliminar</button>
       <span class="flex"></span>
       <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
       <button class="btn primario" value="ok" type="submit">Guardar</button>

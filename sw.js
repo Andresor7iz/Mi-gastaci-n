@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que abra sin internet.
 // Sube VERSION cada vez que cambies archivos de la app.
-const VERSION = 'gq-v4';
+const VERSION = 'gq-v5';
 const ARCHIVOS = ['./', 'index.html', 'styles.css', 'effects.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
