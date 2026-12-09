@@ -19,7 +19,7 @@ App para registrar gastos quincenales en pesos colombianos (COP). Se instala en 
 4. Arriba a la derecha, haz clic en **Implementar → Nueva implementación**.
    - En el engranaje ⚙ elige **Aplicación web**.
    - En **Ejecutar como** elige **Yo**.
-   - En **Quién tiene acceso** elige **Cualquier persona**. Esto es necesario para que el iPhone pueda escribir sin iniciar sesión. Solo puede usarlo quien conozca la URL secreta.
+   - En **Usuarios con acceso** elige **Cualquiera** (no "Solo yo" ni "Cualquier persona que tenga una Cuenta de Google"). Esto es necesario para que el iPhone pueda escribir sin iniciar sesión. Solo puede usarlo quien conozca la URL secreta.
    - Haz clic en **Implementar**, luego en **Autorizar acceso**, elige tu cuenta, entra en **Configuración avanzada → Ir a … (no seguro)** y haz clic en **Permitir**. Google muestra esa advertencia porque el script es tuyo y no está verificado por Google.
 5. Copia la **URL de la aplicación web**, la que termina en `/exec`. La necesitarás en el paso 3.
 
@@ -55,7 +55,7 @@ La hoja tendrá las pestañas **Resumen** (una fila por quincena, para que la le
 
 ## Actualizar la app
 
-Si modificas `app.js`, `effects.js`, `styles.css` o `index.html`, cambia también `VERSION` en `sw.js`, por ejemplo `gq-v4`, y sube los cambios. El iPhone toma la nueva versión al abrir la app con internet.
+Si modificas `app.js`, `effects.js`, `styles.css` o `index.html`, cambia también `VERSION` en `sw.js`, por ejemplo `gq-v5`, y sube los cambios. El iPhone toma la nueva versión al abrir la app con internet.
 
 ## Archivos
 

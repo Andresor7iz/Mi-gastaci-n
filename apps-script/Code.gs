@@ -1,7 +1,7 @@
 /**
  * Gastos Quincena — conector con Google Sheets.
  * Pega este código en la hoja: Extensiones > Apps Script, y publícalo como
- * "Aplicación web" (Ejecutar como: Yo · Quién tiene acceso: Cualquier persona).
+ * "Aplicación web" (Ejecutar como: Yo · Usuarios con acceso: Cualquiera).
  *
  * La app envía todos sus registros; aquí se combinan con los de la hoja
  * (gana la versión más reciente según updatedAt) y se devuelve el resultado.

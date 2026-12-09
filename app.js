@@ -362,7 +362,7 @@ async function sincronizar(manual) {
     if (cfg.cambios === marca) cfg.dirty = false;
     ok = true;
   } catch (e) {
-    cfg.error = e.message === 'Failed to fetch' || e.name === 'TypeError' ? 'no se pudo conectar (revisa la URL y el acceso “Cualquier persona”)' : e.message;
+    cfg.error = e.message === 'Failed to fetch' || e.name === 'TypeError' ? 'no se pudo conectar. En Apps Script, el acceso de la implementación debe ser “Cualquiera” (no “Solo yo”)' : e.message;
   }
   sincronizando = false;
   guardarCfg();
