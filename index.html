@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f2ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0a1a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mi gastación">
+<title>Mi gastación</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- Fondo con capas de color que se mueven a distinta velocidad (parallax) -->
+<div class="fondo" aria-hidden="true">
+  <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="blob b4"></span>
+</div>
+<div id="taps" class="taps" aria-hidden="true"></div>
+
+<header class="top" id="top">
+  <h1 id="titulo">Mi gastación</h1>
+  <button id="estadoSync" class="sync-pill" type="button" aria-label="Estado de sincronización"><span class="dot"></span><span class="txt">…</span></button>
+</header>
+
+<main id="main">
+  <!-- INICIO -->
+  <section id="v-inicio" class="vista activa">
+    <div class="periodo">
+      <button class="flecha" id="pAnt" type="button" aria-label="Quincena anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="periodo-lbl" id="pLbl" type="button"></button>
+      <button class="flecha" id="pSig" type="button" aria-label="Quincena siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+
+    <div class="hero-card" id="heroCard">
+      <span class="deco d1" aria-hidden="true"></span>
+      <span class="deco d2" aria-hidden="true"></span>
+      <span class="deco d3" aria-hidden="true"></span>
+      <div class="hero-in">
+        <span class="lbl">Disponible</span>
+        <span class="hero" id="rDisp"></span>
+        <div class="barra" role="progressbar" aria-label="Porcentaje del ingreso gastado"><div id="rBarra"></div></div>
+        <p class="sub" id="rSub"></p>
+        <div class="fila-res">
+          <button class="mini ingreso" id="btnIngreso" type="button">
+            <span class="lbl">Ingreso <svg class="lapiz" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></span>
+            <span class="val" id="rIngreso"></span>
+          </button>
+          <div class="mini gastado">
+            <span class="lbl">Gastado</span>
+            <span class="val" id="rGastado"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="sec">Gastos <span id="nGastos" class="cuenta"></span></h2>
+    <div id="lista" class="lista"></div>
+  </section>
+
+  <!-- FIJOS -->
+  <section id="v-fijos" class="vista">
+    <p class="ayuda">Los gastos fijos se agregan solos a la lista el primer día de la quincena que elijas. Después puedes editarlos o borrarlos como cualquier gasto.</p>
+    <div class="totales-fijos" id="totFijos"></div>
+    <div id="listaFijos" class="lista"></div>
+    <button class="btn primario ancho" id="btnNuevoFijo" type="button">＋ Nuevo gasto fijo</button>
+  </section>
+
+  <!-- GRÁFICOS -->
+  <section id="v-graficos" class="vista">
+    <div class="card">
+      <h2 class="sec sin-m">Gasto por quincena</h2>
+      <p class="muted peq">Últimas 6 quincenas. Toca una barra para ver el detalle.</p>
+      <div class="leyenda">
+        <span><i class="sw s1"></i>Fijos</span>
+        <span><i class="sw s2"></i>Otros gastos</span>
+        <span><i class="sw ing"></i>Ingreso</span>
+      </div>
+      <div id="grafico" class="grafico"></div>
+      <div id="tip" class="tip" hidden></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <h2 class="sec sin-m">Tabla</h2>
+      <table class="tabla" id="tabla"></table>
+    </div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section id="v-ajustes" class="vista">
+    <div class="card">
+      <h2 class="sec sin-m">Google Sheets</h2>
+      <p class="muted peq">Pega aquí la URL de la aplicación web de Apps Script (termina en <code>/exec</code>). Ver la guía de instalación.</p>
+      <input id="urlSheets" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="botones">
+        <button class="btn primario" id="btnGuardarUrl" type="button">Guardar y probar</button>
+        <button class="btn" id="btnSyncAhora" type="button">Sincronizar ahora</button>
+      </div>
+      <p class="peq" id="syncInfo"></p>
+    </div>
+    <div class="card">
+      <h2 class="sec sin-m">Respaldo</h2>
+      <div class="botones col">
+        <button class="btn" id="btnCsv" type="button">Exportar gastos (CSV para Excel)</button>
+        <button class="btn" id="btnJson" type="button">Exportar respaldo completo</button>
+        <label class="btn">Importar respaldo<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
+      </div>
+    </div>
+    <p class="muted peq centro">Mi gastación · v1.2 · Valores en pesos colombianos (COP)</p>
+  </section>
+</main>
+
+<button class="fab" id="fab" type="button" aria-label="Agregar gasto"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+
+<nav class="tabs" id="tabs">
+  <span class="indicador" id="indicador" aria-hidden="true"></span>
+  <button data-v="inicio" class="activa" type="button"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Inicio</span></button>
+  <button data-v="fijos" type="button"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5"/></svg><span>Fijos</span></button>
+  <button data-v="graficos" type="button"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg><span>Gráficos</span></button>
+  <button data-v="ajustes" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Ajustes</span></button>
+</nav>
+
+<!-- Diálogo gasto -->
+<dialog id="dGasto" class="hoja">
+  <form method="dialog" id="fGasto">
+    <span class="asa" aria-hidden="true"></span>
+    <h3 id="dGastoT">Nuevo gasto</h3>
+    <label>Monto
+      <input id="gMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" required>
+    </label>
+    <div class="rapidos" id="rapidos" aria-label="Montos rápidos">
+      <button type="button" data-suma="5000">+5 mil</button>
+      <button type="button" data-suma="10000">+10 mil</button>
+      <button type="button" data-suma="20000">+20 mil</button>
+      <button type="button" data-suma="50000">+50 mil</button>
+    </div>
+    <label>Fecha
+      <input id="gFecha" type="date" required>
+    </label>
+    <label>Descripción
+      <input id="gNota" type="text" placeholder="Ej: almuerzo, gasolina…" autocomplete="off">
+    </label>
+    <div class="botones">
+      <button class="btn peligro" id="gBorrar" type="button" hidden>Eliminar</button>
+      <span class="flex"></span>
+      <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
+      <button class="btn primario" id="gGuardar" value="ok" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Diálogo ingreso -->
+<dialog id="dIngreso" class="hoja">
+  <form method="dialog" id="fIngreso">
+    <span class="asa" aria-hidden="true"></span>
+    <h3>Ingreso de la quincena</h3>
+    <p class="muted peq" id="iPeriodo"></p>
+    <label>Monto recibido
+      <input id="iMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0">
+    </label>
+    <label>Nota (opcional)
+      <input id="iNota" type="text" placeholder="Ej: sueldo + horas extra" autocomplete="off">
+    </label>
+    <div class="botones">
+      <span class="flex"></span>
+      <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
+      <button class="btn primario" value="ok" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Diálogo fijo -->
+<dialog id="dFijo" class="hoja">
+  <form method="dialog" id="fFijo">
+    <span class="asa" aria-hidden="true"></span>
+    <h3 id="dFijoT">Nuevo gasto fijo</h3>
+    <label>Nombre
+      <input id="fNombre" type="text" placeholder="Ej: arriendo, internet…" required autocomplete="off">
+    </label>
+    <label>Monto
+      <input id="fMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" required>
+    </label>
+    <fieldset class="seg">
+      <legend>¿En qué quincena se paga?</legend>
+      <label><input type="radio" name="mitad" value="1" checked><span>1ª (1–15)</span></label>
+      <label><input type="radio" name="mitad" value="2"><span>2ª (16–fin)</span></label>
+      <label><input type="radio" name="mitad" value="ambas"><span>Ambas</span></label>
+    </fieldset>
+    <div class="botones">
+      <button class="btn peligro" id="fBorrar" type="button" hidden>Eliminar</button>
+      <span class="flex"></span>
+      <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
+      <button class="btn primario" value="ok" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="effects.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
