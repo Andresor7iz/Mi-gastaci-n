@@ -718,6 +718,25 @@ $('#fileImport').addEventListener('change', async e => {
   } catch (err) { toast(`No se pudo importar: ${err.message}`); }
 });
 
+/* ---------------- Tema claro / oscuro ---------------- */
+const raiz = document.documentElement;
+function aplicarTema(oscuro) {
+  raiz.dataset.tema = oscuro ? 'oscuro' : 'claro';
+  raiz.dataset.oscuro = oscuro ? '1' : '0';
+  $('#metaTema').content = oscuro ? '#0d0a1a' : '#f6f2ff';
+}
+$('#btnTema').addEventListener('click', () => {
+  const oscuro = raiz.dataset.oscuro !== '1';
+  localStorage.setItem('gq_tema', oscuro ? 'oscuro' : 'claro');
+  FX.vibrar();
+  if (document.startViewTransition && !FX.reducir) document.startViewTransition(() => aplicarTema(oscuro)); else aplicarTema(oscuro);
+  toast(oscuro ? '🌙 Modo nocturno' : '☀️ Modo diurno');
+});
+// Si nunca se eligió un tema, sigue el del teléfono.
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+  if (!localStorage.getItem('gq_tema')) { raiz.dataset.oscuro = e.matches ? '1' : '0'; $('#metaTema').content = e.matches ? '#0d0a1a' : '#f6f2ff'; }
+});
+
 /* ---------------- Toast ---------------- */
 let toastT;
 function toast(msg) {

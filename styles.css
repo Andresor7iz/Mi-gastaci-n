@@ -30,7 +30,7 @@
   font-family: var(--f-text);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema="claro"]) {
     color-scheme: dark;
     --bg: #0d0a1a;
     --surface: rgba(34, 27, 58, .66);
@@ -49,6 +49,25 @@
     --blob-op: .32;
     --sombra: 0 10px 30px -12px rgba(0, 0, 0, .6);
   }
+}
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --bg: #0d0a1a;
+  --surface: rgba(34, 27, 58, .66);
+  --surface-solid: #1c1630;
+  --surface-2: rgba(167, 139, 250, .1);
+  --text: #f3f0ff;
+  --text-2: #a59fc0;
+  --line: rgba(243, 240, 255, .08);
+  --accent: #a78bfa;
+  --danger: #fb7185;
+  --warn: #fbbf24;
+  --ok: #34d399;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --ref: #f3f0ff;
+  --blob-op: .32;
+  --sombra: 0 10px 30px -12px rgba(0, 0, 0, .6);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -543,3 +562,21 @@ label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
 #lista .item .m { color: var(--danger); }
 #lista .item.ingreso .m { color: var(--ok); }
 #lista .dia span:last-child { color: var(--danger); }
+
+/* Botón de tema (claro / oscuro) */
+.top-acc { display: flex; align-items: center; gap: 8px; }
+.btn-tema {
+  position: relative; overflow: hidden; width: 36px; height: 36px; padding: 0; cursor: pointer;
+  display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  transition: transform .3s var(--resorte);
+}
+.btn-tema:active { transform: scale(.88); }
+.btn-tema svg { width: 19px; height: 19px; grid-area: 1 / 1; transition: transform .5s var(--resorte), opacity .3s; }
+.btn-tema .sol { color: #f59e0b; }
+.btn-tema .luna { color: var(--accent); }
+:root[data-oscuro="1"] .btn-tema .luna, :root:not([data-oscuro="1"]) .btn-tema .sol { opacity: 0; transform: rotate(-90deg) scale(.4); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .45s; }
+.top h1, .sync-pill { white-space: nowrap; }
+@media (max-width: 420px) { .top h1 { font-size: 30px; } .top-acc { gap: 6px; } .sync-pill { padding: 7px 10px; } }

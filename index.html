@@ -3,8 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f2ff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0a1a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="metaTema" content="#f6f2ff">
+<script>
+  // Tema antes de pintar, para que no parpadee: 'claro' | 'oscuro' | automático
+  (function () {
+    var t = localStorage.getItem('gq_tema');
+    var osc = t ? t === 'oscuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+    if (t) document.documentElement.dataset.tema = t;
+    document.documentElement.dataset.oscuro = osc ? '1' : '0';
+    document.getElementById('metaTema').content = osc ? '#0d0a1a' : '#f6f2ff';
+  })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -27,7 +36,13 @@
 
 <header class="top" id="top">
   <h1 id="titulo">Mi gastación</h1>
-  <button id="estadoSync" class="sync-pill" type="button" aria-label="Estado de sincronización"><span class="dot"></span><span class="txt">…</span></button>
+  <div class="top-acc">
+    <button id="estadoSync" class="sync-pill" type="button" aria-label="Estado de sincronización"><span class="dot"></span><span class="txt">…</span></button>
+    <button id="btnTema" class="btn-tema" type="button" aria-label="Cambiar entre modo claro y oscuro">
+      <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+      <svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
 </header>
 
 <main id="main">
@@ -129,7 +144,7 @@
         <label class="btn">Importar respaldo<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
       </div>
     </div>
-    <p class="muted peq centro">Mi gastación · v2.1 · Valores en pesos colombianos (COP)</p>
+    <p class="muted peq centro">Mi gastación · v2.2 · Valores en pesos colombianos (COP)</p>
   </section>
 </main>
 
