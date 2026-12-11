@@ -140,5 +140,50 @@
     el.addEventListener('animationend', () => el.classList.remove('sacudir'), { once: true });
   }
 
+  /* ---------- Cursor (PC): luz que sigue al mouse y brillo sobre lo que tocas ----------
+     Solo en dispositivos con mouse; en el teléfono no hace nada. */
+  const BRILLA = '.btn, .btn-pago, .btn-tema, .item, .fab, .flecha, .mini.ingreso, .seg span, .sync-pill, .rapidos button, .card, .hero-card, .totales-fijos > div, .tabs';
+  if (!reducir && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    root.classList.add('con-mouse');
+    const foco = document.createElement('div');
+    foco.className = 'foco';
+    foco.setAttribute('aria-hidden', 'true');
+    const halo = document.createElement('div');
+    halo.className = 'halo-cursor';
+    document.body.append(foco);
+    document.querySelector('.fondo')?.append(halo);
+    let x = innerWidth / 2, y = innerHeight / 3, tx = x, ty = y, raf = 0, actual = null;
+    const paso = () => {
+      // El halo de fondo va un poco atrasado: se siente como una luz que flota.
+      x += (tx - x) * .18; y += (ty - y) * .18;
+      foco.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+      halo.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > .5 ? requestAnimationFrame(paso) : 0;
+    };
+    document.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      tx = e.clientX; ty = e.clientY;
+      root.classList.add('cursor-dentro');
+      if (!raf) raf = requestAnimationFrame(paso);
+      const el = e.target.closest(BRILLA);
+      if (el !== actual) { if (actual) actual.classList.remove('iluminado'); actual = el; }
+      if (el) {
+        if (!el.querySelector(':scope > .brillo')) {
+          const b = document.createElement('span');
+          b.className = 'brillo'; b.setAttribute('aria-hidden', 'true');
+          el.appendChild(b);
+        }
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+        el.classList.add('iluminado');
+      }
+    }, { passive: true });
+    document.documentElement.addEventListener('mouseleave', () => {
+      root.classList.remove('cursor-dentro');
+      if (actual) { actual.classList.remove('iluminado'); actual = null; }
+    });
+  }
+
   window.efectos = { vibrar, explosion, explosionEn, contar, moverIndicador, revelar, sacudir, reducir };
 })();

@@ -580,3 +580,88 @@ label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .45s; }
 .top h1, .sync-pill { white-space: nowrap; }
 @media (max-width: 420px) { .top h1 { font-size: 30px; } .top-acc { gap: 6px; } .sync-pill { padding: 7px 10px; } }
+
+/* ============ v2.3: cursor que ilumina + animaciones de botones ============ */
+:root { --brillo: color-mix(in srgb, var(--accent) 16%, transparent); --luz: rgba(124, 58, 237, .35); }
+:root[data-oscuro="1"] { --brillo: rgba(255, 255, 255, .13); --luz: rgba(167, 139, 250, .38); }
+
+/* Luz que sigue al cursor: aclara lo que hay debajo, como una lupa de luz */
+.foco {
+  position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none;
+  width: 360px; height: 360px; margin: -180px 0 0 -180px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.55) 0%, rgba(255,255,255,.18) 30%, transparent 68%);
+  mix-blend-mode: soft-light; opacity: 0; transition: opacity .35s;
+}
+/* Halo de color en el fondo, detrás de las tarjetas de vidrio */
+.halo-cursor {
+  position: absolute; left: 0; top: 0; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%;
+  background: radial-gradient(circle, var(--luz), transparent 65%);
+  opacity: 0; transition: opacity .5s;
+}
+.cursor-dentro .foco, .cursor-dentro .halo-cursor { opacity: 1; }
+
+/* Brillo dentro del elemento, en el punto exacto del cursor */
+.card, .totales-fijos > div { position: relative; }
+.brillo {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), var(--brillo), transparent 70%);
+  opacity: 0; transition: opacity .3s;
+}
+.hero-card .brillo, .totales-fijos .brillo, .btn.primario .brillo, .btn.pagar:not(.suave) .brillo, .fab .brillo, .tabs .brillo, .mini .brillo {
+  background: radial-gradient(200px circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,.28), transparent 70%);
+}
+.iluminado > .brillo { opacity: 1; }
+/* Borde que se enciende cerca del cursor en las tarjetas */
+.con-mouse .card.iluminado { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+
+/* --- Animaciones al pasar el mouse (solo PC) --- */
+@media (hover: hover) and (pointer: fine) {
+  .btn, .btn-pago, .item, .flecha, .sync-pill, .rapidos button, .seg span, .btn-tema, .mini.ingreso, .tabs button {
+    transition: transform .3s var(--resorte), box-shadow .3s, background .25s, border-color .25s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 20px -12px rgba(76, 29, 149, .45); }
+  .btn.primario:hover, .btn.pagar:not(.suave):hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 16px 28px -12px rgba(162, 28, 175, .8); }
+  .btn.peligro:hover { box-shadow: none; text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Destello que cruza los botones principales */
+  .btn.primario::after, .btn.pagar:not(.suave)::after, .btn-pago::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%);
+    transform: translateX(-120%); transition: transform .7s ease;
+  }
+  .btn-pago::after { background: linear-gradient(110deg, transparent 30%, var(--brillo) 50%, transparent 70%); }
+  .btn.primario:hover::after, .btn.pagar:not(.suave):hover::after, .btn-pago:hover::after { transform: translateX(120%); }
+
+  .btn-pago:hover { transform: translateY(-3px); box-shadow: var(--sombra); border-style: solid; }
+  .btn-pago:hover .ico { animation: menear .6s var(--resorte); }
+  #btnPago:hover svg { transform: translateX(5px); }
+  .btn-pago.extra:hover svg { transform: rotate(90deg) scale(1.15); }
+  .btn-pago svg { transition: transform .35s var(--resorte); }
+
+  .item:hover { background: var(--surface-2); }
+  .item:hover .avatar { transform: scale(1.12) rotate(-6deg); }
+  .item .avatar { transition: transform .35s var(--resorte); }
+  .item:hover .m { transform: translateX(-3px); }
+  .item .m { transition: transform .3s var(--resorte); display: inline-block; }
+
+  .fab:hover { transform: scale(1.08) rotate(-4deg); border-radius: 26px; }
+  .fab:hover svg { transform: rotate(90deg); }
+  .flecha:hover { transform: scale(1.08); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  #pAnt:hover svg { animation: empujarIzq .6s ease-in-out infinite; }
+  #pSig:hover svg { animation: empujarDer .6s ease-in-out infinite; }
+  .sync-pill:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+  .btn-tema:hover { transform: rotate(25deg) scale(1.08); }
+  .rapidos button:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .seg span:hover { transform: translateY(-1px); }
+  .mini.ingreso:hover { transform: translateY(-2px); background: rgba(255,255,255,.22); }
+  .mini.ingreso:hover .lapiz { animation: menear .6s var(--resorte); }
+  .tabs button:hover:not(.activa) { color: var(--text); }
+  .tabs button:hover:not(.activa) svg { transform: translateY(-3px) scale(1.1); }
+  .terminadas summary:hover { color: var(--accent); }
+  /* Las tarjetas se elevan un poco */
+  .card, .totales-fijos > div { transition: transform .35s var(--resorte), box-shadow .35s, border-color .3s; }
+  .card:hover, .totales-fijos > div:hover { transform: translateY(-2px); }
+}
+@keyframes menear { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) scale(1.1); } 60% { transform: rotate(10deg) scale(1.05); } }
+@keyframes empujarIzq { 50% { transform: translateX(-3px); } }
+@keyframes empujarDer { 50% { transform: translateX(3px); } }
