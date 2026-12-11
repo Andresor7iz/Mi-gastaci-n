@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que abra sin internet.
 // Sube VERSION cada vez que cambies archivos de la app.
-const VERSION = 'gq-v6';
+const VERSION = 'gq-v7';
 const ARCHIVOS = ['./', 'index.html', 'styles.css', 'effects.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -25,7 +25,9 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return; // Google Sheets va directo a la red
   // Red primero (para recibir actualizaciones), caché si no hay conexión.
   e.respondWith(
-    fetch(e.request).then(r => {
+    // no-cache: siempre pregunta al servidor si hay versión nueva (evita la caché HTTP de 10 min de GitHub Pages)
+    fetch(url.href, { cache: 'no-cache' }).then(r => {
+      if (!r.ok) throw new Error(r.status);
       const copia = r.clone();
       caches.open(VERSION).then(c => c.put(e.request, copia));
       return r;

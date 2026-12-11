@@ -735,4 +735,14 @@ window.addEventListener('online', () => { if (cfg.url) sincronizar(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { render(); if (cfg.url) sincronizar(); }
 });
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // Cuando llega una versión nueva de la app, se recarga sola una vez.
+  const habiaControl = !!navigator.serviceWorker.controller;
+  let recargada = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (habiaControl && !recargada) { recargada = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
