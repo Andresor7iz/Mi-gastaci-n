@@ -4,6 +4,8 @@
  * "Aplicación web" (Ejecutar como: Yo · Usuarios con acceso: Cualquiera).
  * Si ya estaba publicado: Implementar > Gestionar implementaciones > ✏️ > Versión: Nueva versión.
  *
+ * Los ingresos extra llegan en Gastos con monto negativo.
+ *
  * La app envía todos sus registros; aquí se combinan con los de la hoja
  * (gana la versión más reciente según updatedAt) y se devuelve el resultado.
  */
@@ -94,7 +96,8 @@ function sincronizarHoja_(ss, nombre, cols, entrantes) {
     cols.forEach(function (c, i) {
       var rango = sh.getRange(2, i + 1, filas.length, 1);
       if (TEXTO.indexOf(c) >= 0) rango.setNumberFormat('@');
-      if (c === 'monto') rango.setNumberFormat('$#,##0');
+      // Gastos en rojo; ingresos extra (monto negativo) en verde con signo +.
+      if (c === 'monto') rango.setNumberFormat(nombre === 'Gastos' ? '[Red]-$#,##0;[Green]+$#,##0;$0' : '$#,##0');
       if (c === 'fecha') rango.setNumberFormat('yyyy-mm-dd');
     });
     sh.getRange(2, 1, filas.length, cols.length).setValues(filas);
@@ -115,8 +118,8 @@ function actualizarResumen_(ss, datos) {
   var ciclos = datos.ciclos.filter(function (c) { return !esVerdad_(c.deleted); })
     .sort(function (a, b) { return String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id)); });
   var ids = {};
-  ciclos.forEach(function (c) { ids[c.id] = { c: c, deudas: 0, otros: 0, n: 0 }; });
-  var sinCiclo = { deudas: 0, otros: 0, n: 0 };
+  ciclos.forEach(function (c) { ids[c.id] = { c: c, deudas: 0, otros: 0, extra: 0, n: 0 }; });
+  var sinCiclo = { deudas: 0, otros: 0, extra: 0, n: 0 };
   datos.gastos.forEach(function (g) {
     if (esVerdad_(g.deleted)) return;
     var cid = g.cicloId && ids[g.cicloId] ? g.cicloId : null;
@@ -126,27 +129,29 @@ function actualizarResumen_(ss, datos) {
     }
     var acc = cid ? ids[cid] : sinCiclo;
     var m = Number(g.monto) || 0;
-    if (g.deudaId) acc.deudas += m; else acc.otros += m;
+    if (g.deudaId) acc.deudas += m; else if (m < 0) acc.extra -= m; else acc.otros += m;
     acc.n++;
   });
   var filas = [];
   ciclos.forEach(function (c, i) {
     var a = ids[c.id], sig = ciclos[i + 1];
     var total = a.deudas + a.otros, ini = Number(c.monto) || 0;
-    filas.push([String(c.fecha), sig ? String(sig.fecha) : 'ciclo actual', ini, a.deudas, a.otros, total, ini - total, a.n]);
+    filas.push([String(c.fecha), sig ? String(sig.fecha) : 'ciclo actual', ini, a.extra, a.deudas, a.otros, total, ini + a.extra - total, a.n]);
   });
-  if (sinCiclo.n) filas.unshift(['(sin ciclo)', '', 0, sinCiclo.deudas, sinCiclo.otros, sinCiclo.deudas + sinCiclo.otros, 0, sinCiclo.n]);
+  if (sinCiclo.n) filas.unshift(['(sin ciclo)', '', 0, sinCiclo.extra, sinCiclo.deudas, sinCiclo.otros, sinCiclo.deudas + sinCiclo.otros, 0, sinCiclo.n]);
   filas.reverse();
 
   var sh = ss.getSheetByName('Resumen') || ss.insertSheet('Resumen', 0);
   sh.clear();
-  var cab = ['Inicio del ciclo', 'Siguiente pago', 'Saldo inicial', 'Deudas', 'Otros gastos', 'Total gastado', 'Disponible', 'N.º gastos'];
+  var cab = ['Inicio del ciclo', 'Siguiente pago', 'Saldo inicial', 'Ingresos extra', 'Deudas', 'Otros gastos', 'Total gastado', 'Disponible', 'N.º gastos'];
   sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold');
   sh.setFrozenRows(1);
   if (filas.length) {
     sh.getRange(2, 1, filas.length, 2).setNumberFormat('@');
     sh.getRange(2, 1, filas.length, cab.length).setValues(filas);
-    sh.getRange(2, 3, filas.length, 5).setNumberFormat('$#,##0');
+    sh.getRange(2, 3, filas.length, 6).setNumberFormat('$#,##0');
+    sh.getRange(2, 4, filas.length, 1).setFontColor('#059669');
+    sh.getRange(2, 5, filas.length, 3).setFontColor('#dc2626');
   }
 }
 

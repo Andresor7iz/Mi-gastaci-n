@@ -529,3 +529,17 @@ dialog[open]::backdrop { animation: velo .3s ease; }
 .hint b { color: var(--text); }
 label.check { display: flex !important; align-items: center; gap: 10px; font-size: 14px !important; color: var(--text) !important; margin-top: 16px !important; }
 label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+
+/* v2.1: ingresos extra */
+.btn-pago.extra { margin-top: 10px; border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.btn-pago.extra .ico { background: linear-gradient(135deg, #6ee7b7, #059669); box-shadow: 0 8px 18px -8px rgba(5, 150, 105, .8); }
+.btn-pago.extra svg { color: var(--ok); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.item.ingreso .m { color: var(--ok); }
+.badge.ingreso { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.tabla small.extra { color: var(--ok); font-weight: 700; }
+#gTipo { margin: 4px 0 6px; }
+#gTipo[hidden] { display: none !important; }
+/* Valores: gastos en rojo, ingresos en verde */
+#lista .item .m { color: var(--danger); }
+#lista .item.ingreso .m { color: var(--ok); }
+#lista .dia span:last-child { color: var(--danger); }

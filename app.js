@@ -117,10 +117,12 @@ function finDe(c) {
 }
 function resumenDe(c) {
   const gs = porCiclo.get(c.id) || [];
+  // Los ingresos extra se guardan como movimientos con monto negativo.
   const deudas = gs.filter(g => g.deudaId).reduce((s, g) => s + (Number(g.monto) || 0), 0);
-  const otros = gs.filter(g => !g.deudaId).reduce((s, g) => s + (Number(g.monto) || 0), 0);
+  const otros = gs.filter(g => !g.deudaId && Number(g.monto) > 0).reduce((s, g) => s + Number(g.monto), 0);
+  const extra = gs.filter(g => !g.deudaId && Number(g.monto) < 0).reduce((s, g) => s - Number(g.monto), 0);
   const inicial = Number(c.monto) || 0;
-  return { c, gs, deudas, otros, total: deudas + otros, inicial, disp: inicial - deudas - otros };
+  return { c, gs, deudas, otros, extra, total: deudas + otros, inicial, base: inicial + extra, disp: inicial + extra - deudas - otros };
 }
 
 /* ---------------- Deudas ---------------- */
@@ -160,6 +162,8 @@ function estadoDeuda(d) {
 }
 const deudaActiva = d => !(d.activa === false || d.activa === 'FALSE' || d.activa === 'false');
 
+const esIngreso = g => !g.deudaId && Number(g.monto) < 0;
+
 /* ---------------- Render ---------------- */
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -180,10 +184,11 @@ function renderInicio() {
   $('#pAnt').style.visibility = i > 0 ? 'visible' : 'hidden';
   $('#pSig').style.visibility = c && i < CICLOS.length - 1 ? 'visible' : 'hidden';
   $('#btnPago').hidden = !esActual;
+  $('#btnExtra').hidden = !c || c.virtual;
 
   if (!c) {
     lbl.innerHTML = `Sin ciclos aún<small>Empieza con «Me pagaron»</small>`;
-    pintarResumen({ inicial: 0, total: 0, deudas: 0, otros: 0, disp: 0 }, 'Toca «Me pagaron» para iniciar tu primer ciclo');
+    pintarResumen({ inicial: 0, base: 0, extra: 0, total: 0, deudas: 0, otros: 0, disp: 0 }, 'Toca «Me pagaron» para iniciar tu primer ciclo');
     pintarLista([]);
     return;
   }
@@ -207,14 +212,15 @@ function pintarResumen(r, aviso) {
   const hero = $('#rDisp');
   FX.contar(hero, r.disp, cop);
   hero.classList.toggle('neg', r.disp < 0);
-  const pct = r.inicial > 0 ? (r.total / r.inicial) * 100 : (r.total > 0 ? 100 : 0);
+  const pct = r.base > 0 ? (r.total / r.base) * 100 : (r.total > 0 ? 100 : 0);
   const barra = $('#rBarra');
   barra.style.width = Math.min(100, pct) + '%';
   barra.className = pct > 100 ? 'excedido' : pct >= 85 ? 'alto' : '';
   barra.parentElement.setAttribute('aria-valuenow', Math.round(pct));
-  $('#rSub').textContent = aviso || (r.inicial > 0
-    ? `${Math.round(pct)}% gastado · Deudas ${cop(r.deudas)} · Otros ${cop(r.otros)}`
-    : `Deudas ${cop(r.deudas)} · Otros ${cop(r.otros)}`);
+  const extra = r.extra > 0 ? ` · Extra +${cop(r.extra)}` : '';
+  $('#rSub').textContent = aviso || (r.base > 0
+    ? `${Math.round(pct)}% gastado · Deudas ${cop(r.deudas)} · Otros ${cop(r.otros)}${extra}`
+    : `Deudas ${cop(r.deudas)} · Otros ${cop(r.otros)}${extra}`);
 }
 
 function pintarLista(gs) {
@@ -224,20 +230,22 @@ function pintarLista(gs) {
   lista.classList.toggle('anim', clave !== ultimaListaAnimada);
   ultimaListaAnimada = clave;
   if (!gs.length) {
-    lista.innerHTML = `<div class="vacio-lista"><span class="emoji">🪙</span>Aún no hay gastos en este ciclo.<br>Toca ＋ para agregar uno.</div>`;
+    lista.innerHTML = `<div class="vacio-lista"><span class="emoji">🪙</span>Aún no hay movimientos en este ciclo.<br>Toca ＋ para agregar un gasto.</div>`;
     return;
   }
   const orden = [...gs].sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || b.updatedAt) - (a.creado || a.updatedAt) || b.id.localeCompare(a.id));
   const porDia = {};
-  orden.forEach(g => { porDia[g.fecha] = (porDia[g.fecha] || 0) + (Number(g.monto) || 0); });
+  orden.forEach(g => { if (!esIngreso(g)) porDia[g.fecha] = (porDia[g.fecha] || 0) + (Number(g.monto) || 0); });
   let html = '', diaAct = '', i = 0;
   for (const g of orden) {
     if (g.fecha !== diaAct) {
       diaAct = g.fecha;
-      html += `<div class="dia" style="--i:${Math.min(i++, 14)}"><span>${diaLargo(g.fecha)}</span><span>${cop(porDia[g.fecha])}</span></div>`;
+      html += `<div class="dia" style="--i:${Math.min(i++, 14)}"><span>${diaLargo(g.fecha)}</span><span>${porDia[g.fecha] ? '−' + cop(porDia[g.fecha]) : ''}</span></div>`;
     }
-    const desc = g.nota ? esc(g.nota) : '<span class="sin">Gasto</span>';
-    html += `<button class="item${g.id === recienId ? ' recien' : ''}" data-id="${esc(g.id)}" type="button" style="--i:${Math.min(i++, 14)}">${avatar(g)}<span class="desc">${desc}${g.deudaId ? '<span class="badge">Deuda</span>' : ''}</span><span class="m">${cop(g.monto)}</span></button>`;
+    const ing = esIngreso(g);
+    const desc = g.nota ? esc(g.nota) : `<span class="sin">${ing ? 'Ingreso' : 'Gasto'}</span>`;
+    const badge = g.deudaId ? '<span class="badge">Deuda</span>' : ing ? '<span class="badge ingreso">Ingreso</span>' : '';
+    html += `<button class="item${ing ? ' ingreso' : ''}${g.id === recienId ? ' recien' : ''}" data-id="${esc(g.id)}" type="button" style="--i:${Math.min(i++, 14)}">${avatar(g)}<span class="desc">${desc}${badge}</span><span class="m">${ing ? '+' + cop(-g.monto) : '−' + cop(g.monto)}</span></button>`;
   }
   lista.innerHTML = html;
   recienId = null;
@@ -249,6 +257,7 @@ const AV_DEUDA = 'linear-gradient(135deg,#1d4ed8,#257de0)';
 function inicial(t) { t = String(t || '').trim(); return t ? esc(t[0].toUpperCase()) : '$'; }
 function avatar(g) {
   if (g.deudaId) return `<span class="avatar" style="--av:${AV_DEUDA}" aria-hidden="true">${inicial(g.nota)}</span>`;
+  if (esIngreso(g)) return `<span class="avatar" style="--av:linear-gradient(135deg,#059669,#34d399)" aria-hidden="true">+</span>`;
   const t = String(g.nota || '').trim().toLowerCase();
   let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return `<span class="avatar" style="--av:${AV[h % AV.length]}" aria-hidden="true">${inicial(g.nota)}</span>`;
@@ -301,7 +310,7 @@ function renderGraficos() {
     $('#stats').innerHTML = ''; $('#tabla').innerHTML = ''; $('#tip').hidden = true;
     return;
   }
-  const max = Math.max(1, ...rs.map(r => Math.max(r.total, r.inicial)));
+  const max = Math.max(1, ...rs.map(r => Math.max(r.total, r.base)));
   const paso = escalaBonita(max);
   const top = Math.ceil(max / paso) * paso;
   const W = 340, H = 210, L = 44, R = 6, T = 10, B = 26;
@@ -322,7 +331,7 @@ function renderGraficos() {
     if (hD > 0) s += barraPath(x, y(0) - hD, bw, hD, hO > 0 ? 0 : 4, 'f1');
     if (hO > 0) s += barraPath(x, y(0) - hD - hO, bw, Math.max(0, hO - gap), 4, 'f2');
     s += `</g>`;
-    if (r.inicial > 0) s += `<line class="ing" x1="${cx - banda * 0.42}" x2="${cx + banda * 0.42}" y1="${y(r.inicial)}" y2="${y(r.inicial)}"/>`;
+    if (r.base > 0) s += `<line class="ing" x1="${cx - banda * 0.42}" x2="${cx + banda * 0.42}" y1="${y(r.base)}" y2="${y(r.base)}"/>`;
     s += `<text class="eje${r.c.id === actualId ? ' act' : ''}" x="${cx}" y="${H - 8}" text-anchor="middle">${r.c.virtual ? 'sin ciclo' : fCorta(r.c.fecha)}</text>`;
     s += `<rect class="hit${selBarra === r.c.id ? ' sel' : ''}" data-p="${r.c.id}" x="${L + banda * i}" y="${T}" width="${banda}" height="${ph + B}" rx="6"/>`;
   });
@@ -346,7 +355,7 @@ function renderGraficos() {
 
   const todas = [...CICLOS].reverse().slice(0, 30).map(resumenDe);
   $('#tabla').innerHTML = `<thead><tr><th>Ciclo</th><th>Saldo inicial</th><th>Gastado</th><th>Disponible</th></tr></thead><tbody>` +
-    todas.map(r => `<tr><td>${r.c.virtual ? 'Sin ciclo' : fConAnio(r.c.fecha)}</td><td>${r.inicial ? cop(r.inicial) : '—'}</td><td>${cop(r.total)}</td><td class="${r.disp < 0 ? 'neg' : ''}">${r.inicial ? cop(r.disp) : '—'}</td></tr>`).join('') +
+    todas.map(r => `<tr><td>${r.c.virtual ? 'Sin ciclo' : fConAnio(r.c.fecha)}</td><td>${r.inicial ? cop(r.inicial) : '—'}${r.extra ? `<br><small class="extra">+${cop(r.extra)}</small>` : ''}</td><td>${cop(r.total)}</td><td class="${r.disp < 0 ? 'neg' : ''}">${r.base ? cop(r.disp) : '—'}</td></tr>`).join('') +
     `</tbody>`;
   FX.revelar($('#v-graficos'));
 }
@@ -375,7 +384,8 @@ function mostrarTip(r) {
     <div class="r"><span><i style="background:var(--series-2)"></i>Otros gastos</span><span>${cop(r.otros)}</span></div>
     <div class="r"><span>Total gastado</span><span>${cop(r.total)}</span></div>
     <div class="r"><span>Saldo inicial</span><span>${r.inicial ? cop(r.inicial) : '—'}</span></div>
-    ${r.inicial ? `<div class="r"><span>Disponible</span><span>${cop(r.disp)}</span></div>` : ''}`;
+    ${r.extra ? `<div class="r"><span>Ingresos extra</span><span>+${cop(r.extra)}</span></div>` : ''}
+    ${r.base ? `<div class="r"><span>Disponible</span><span>${cop(r.disp)}</span></div>` : ''}`;
 }
 
 function renderAjustes() {
@@ -455,13 +465,24 @@ document.querySelectorAll('input.monto').forEach(el => el.addEventListener('inpu
 
 /* ---------------- Diálogo: gasto ---------------- */
 let editGasto = null, gastoDeuda = '';
-function abrirGasto(id, deuda) {
+const tipoGasto = () => (document.querySelector('input[name=gTipo]:checked') || {}).value || 'gasto';
+function ponerTipo(t) {
+  document.querySelector(`input[name=gTipo][value=${t}]`).checked = true;
+  const ing = t === 'ingreso';
+  if (!editGasto && !gastoDeuda) $('#dGastoT').textContent = ing ? 'Ingreso extra' : 'Nuevo gasto';
+  $('#gNota').placeholder = ing ? 'Ej: me pagaron lo que me debían, venta…' : 'Ej: almuerzo, gasolina…';
+}
+$('#gTipo').addEventListener('change', () => ponerTipo(tipoGasto()));
+function abrirGasto(id, deuda, tipo) {
   const g = id ? db.gastos.find(x => x.id === id) : null;
   editGasto = g ? g.id : null;
   gastoDeuda = g ? (g.deudaId || '') : (deuda ? deuda.id : '');
   const nombreDeuda = gastoDeuda ? (db.deudas.find(d => d.id === gastoDeuda) || {}).nombre : '';
-  $('#dGastoT').textContent = g ? (gastoDeuda ? `Editar pago · ${nombreDeuda || 'deuda'}` : 'Editar gasto') : (deuda ? `Pagar ${deuda.nombre}` : 'Nuevo gasto');
-  ponerMonto($('#gMonto'), g ? g.monto : (deuda ? Number(deuda.monto) : 0));
+  const ing = g ? esIngreso(g) : tipo === 'ingreso';
+  $('#dGastoT').textContent = g ? (gastoDeuda ? `Editar pago · ${nombreDeuda || 'deuda'}` : ing ? 'Editar ingreso' : 'Editar gasto') : (deuda ? `Pagar ${deuda.nombre}` : 'Nuevo gasto');
+  $('#gTipo').hidden = !!gastoDeuda;
+  ponerTipo(ing ? 'ingreso' : 'gasto');
+  ponerMonto($('#gMonto'), g ? Math.abs(g.monto) : (deuda ? Number(deuda.monto) : 0));
   const c = cicloViendo(), h = hoyStr();
   let fecha = h;
   if (!g && !deuda && c && c.id !== actualId) { const fin = finDe(c); fecha = (fin && h <= fin && h >= c.fecha) ? h : c.fecha; }
@@ -479,7 +500,8 @@ $('#fGasto').addEventListener('submit', e => {
   FX.vibrar();
   FX.explosionEn(e.submitter);
   const fecha = $('#gFecha').value || hoyStr();
-  const obj = { id: editGasto || uid('g'), fecha, monto, nota: $('#gNota').value.trim(), deudaId: gastoDeuda };
+  const ing = !gastoDeuda && tipoGasto() === 'ingreso';
+  const obj = { id: editGasto || uid('g'), fecha, monto: ing ? -monto : monto, nota: $('#gNota').value.trim(), deudaId: gastoDeuda };
   if (editGasto) {
     // Si cambia la fecha de un gasto importado, deja que la fecha decida su ciclo.
     const prev = db.gastos.find(x => x.id === editGasto);
@@ -489,14 +511,14 @@ $('#fGasto').addEventListener('submit', e => {
   recienId = obj.id;
   if (vista === 'inicio') { preparar(); const cid = cicloIdDe(db.gastos.find(x => x.id === obj.id)); viendoId = cid === actualId ? null : cid; }
   render();
-  toast(editGasto ? 'Gasto actualizado' : (gastoDeuda ? `Pago registrado: ${cop(monto)}` : `Gasto de ${cop(monto)} agregado`));
+  toast(editGasto ? (ing ? 'Ingreso actualizado' : 'Gasto actualizado') : (gastoDeuda ? `Pago registrado: ${cop(monto)}` : ing ? `+${cop(monto)} sumados al saldo` : `Gasto de ${cop(monto)} agregado`));
 });
 $('#gBorrar').addEventListener('click', () => {
-  if (!editGasto || !confirm('¿Eliminar este gasto?')) return;
+  if (!editGasto || !confirm('¿Eliminar este movimiento?')) return;
   borrar('gastos', editGasto);
   $('#dGasto').close();
   render();
-  toast('Gasto eliminado');
+  toast('Movimiento eliminado');
 });
 $('#rapidos').addEventListener('click', e => {
   const b = e.target.closest('[data-suma]'); if (!b) return;
@@ -621,6 +643,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 $('#estadoSync').addEventListener('click', () => irA('ajustes'));
 $('#fab').addEventListener('click', () => { FX.vibrar(); abrirGasto(); });
 $('#btnPago').addEventListener('click', () => { FX.vibrar(); abrirCiclo(); });
+$('#btnExtra').addEventListener('click', () => { FX.vibrar(); abrirGasto(null, null, 'ingreso'); });
 $('#btnInicial').addEventListener('click', () => {
   const c = cicloViendo();
   if (c && !c.virtual) abrirCiclo(c.id); else abrirCiclo();
@@ -679,7 +702,7 @@ $('#btnCsv').addEventListener('click', () => {
   const ciclo = id => { const c = CICLOS.find(x => x.id === id); return c ? (c.virtual ? 'Sin ciclo' : `Desde ${c.fecha}`) : ''; };
   const filas = [['Fecha', 'Ciclo', 'Monto', 'Descripción', 'Tipo']];
   vivos(db.gastos).sort((a, b) => a.fecha.localeCompare(b.fecha))
-    .forEach(g => filas.push([g.fecha, ciclo(cicloIdDe(g)), g.monto, g.nota, g.deudaId ? 'Deuda' : 'Otro']));
+    .forEach(g => filas.push([g.fecha, ciclo(cicloIdDe(g)), Math.abs(g.monto), g.nota, g.deudaId ? 'Deuda' : esIngreso(g) ? 'Ingreso extra' : 'Otro']));
   descargar(`gastos-${hoyStr()}.csv`, '﻿' + filas.map(f => f.map(q).join(';')).join('\r\n'), 'text/csv');
 });
 $('#btnJson').addEventListener('click', () => descargar(`respaldo-mi-gastacion-${hoyStr()}.json`, JSON.stringify({ app: 'gastos-quincena', v: 2, ...db }, null, 1), 'application/json'));

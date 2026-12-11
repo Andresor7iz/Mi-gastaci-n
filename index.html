@@ -67,7 +67,13 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
 
-    <h2 class="sec">Gastos <span id="nGastos" class="cuenta"></span></h2>
+    <button class="btn-pago extra" id="btnExtra" type="button">
+      <span class="ico" aria-hidden="true">💵</span>
+      <span class="txt"><b>Me entró dinero</b><small>Suma al saldo de este ciclo</small></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+
+    <h2 class="sec">Movimientos <span id="nGastos" class="cuenta"></span></h2>
     <div id="lista" class="lista"></div>
   </section>
 
@@ -123,7 +129,7 @@
         <label class="btn">Importar respaldo<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
       </div>
     </div>
-    <p class="muted peq centro">Mi gastación · v2.0 · Valores en pesos colombianos (COP)</p>
+    <p class="muted peq centro">Mi gastación · v2.1 · Valores en pesos colombianos (COP)</p>
   </section>
 </main>
 
@@ -142,6 +148,10 @@
   <form method="dialog" id="fGasto">
     <span class="asa" aria-hidden="true"></span>
     <h3 id="dGastoT">Nuevo gasto</h3>
+    <fieldset class="seg" id="gTipo">
+      <label><input type="radio" name="gTipo" value="gasto" checked><span>➖ Gasto</span></label>
+      <label><input type="radio" name="gTipo" value="ingreso"><span>➕ Ingreso extra</span></label>
+    </fieldset>
     <label>Monto
       <input id="gMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0" required>
     </label>

@@ -50,6 +50,7 @@ La hoja tendrá las pestañas **Resumen** (una fila por ciclo de pago, para que 
 ## Uso diario
 
 - **💰 Me pagaron:** el día que te pagan, empieza un ciclo nuevo con tu saldo de ese día.
+- **💵 Me entró dinero** suma un ingreso extra al saldo del ciclo (por ejemplo, plata que te debían). Se ve en verde; los gastos, en rojo.
 - **＋** agrega un gasto: monto, fecha (por defecto hoy) y descripción. Hay botones rápidos de +5 mil, +10 mil, etc.
 - Si tocas un gasto, puedes editarlo o eliminarlo. Si tocas **Saldo inicial**, puedes corregir el ciclo.
 - Con las flechas **‹ ›** ves los ciclos anteriores. Si tocas la fecha, vuelves al actual.
