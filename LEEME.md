@@ -53,6 +53,7 @@ La hoja tendrá las pestañas **Resumen** (una fila por ciclo de pago, para que 
 - **💵 Me entró dinero** suma un ingreso extra al saldo del ciclo (por ejemplo, plata que te debían). Se ve en verde; los gastos, en rojo.
 - **＋** agrega un gasto: monto, fecha (por defecto hoy) y descripción. Hay botones rápidos de +5 mil, +10 mil, etc.
 - Si tocas un gasto, puedes editarlo o eliminarlo. Si tocas **Saldo inicial**, puedes corregir el ciclo.
+- **↶ Deshacer:** si te equivocas al agregar, editar o eliminar un gasto, ciclo o deuda, toca «Deshacer» en el aviso de abajo o el botón ↶ de arriba. Se pueden deshacer las últimas 20 acciones, una por una (en el PC también con Ctrl+Z).
 - Con las flechas **‹ ›** ves los ciclos anteriores. Si tocas la fecha, vuelves al actual.
 - En **Deudas**, toca **Pagar** cuando pagues una. Al tocar la deuda puedes editar su cuota o su día, o marcarla como terminada.
 - El indicador de arriba a la derecha muestra el estado de la sincronización: verde es sincronizado, naranja es pendiente y rojo es error.

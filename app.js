@@ -71,11 +71,69 @@ function upsert(col, obj) {
   obj.deleted = !!obj.deleted;
   const arr = db[col];
   const i = arr.findIndex(x => x.id === obj.id);
+  anotarAntes(col, obj.id, i >= 0 ? arr[i] : null);
   if (i >= 0) arr[i] = Object.assign({}, arr[i], obj); else arr.push(obj);
   guardarDB();
   marcarCambio();
 }
 const borrar = (col, id) => upsert(col, { id, deleted: true });
+
+/* ---------------- Deshacer ----------------
+   Cada acción guarda cómo estaban los registros que tocó. Deshacer los deja
+   como estaban (con updatedAt nuevo, para que la sincronización lo respete);
+   lo que la acción creó queda marcado como borrado. */
+const UNDO_KEY = 'gq_deshacer_v1';
+const MAX_DESHACER = 20;
+let pilaDeshacer = Array.isArray(cargarJSON(UNDO_KEY)) ? cargarJSON(UNDO_KEY) : [];
+let accionAbierta = null;
+const guardarPila = () => { try { localStorage.setItem(UNDO_KEY, JSON.stringify(pilaDeshacer)); } catch { /* sin espacio: solo en memoria */ } };
+
+function anotarAntes(col, id, prev) {
+  if (!accionAbierta || accionAbierta.cambios.some(c => c.col === col && c.id === id)) return;
+  accionAbierta.cambios.push({ col, id, antes: prev ? JSON.parse(JSON.stringify(prev)) : null });
+}
+// Ejecuta fn como una sola acción que se puede deshacer.
+function accion(desc, fn) {
+  accionAbierta = { desc, cambios: [] };
+  try { fn(); } finally {
+    const a = accionAbierta; accionAbierta = null;
+    if (a.cambios.length) {
+      pilaDeshacer.push(a);
+      if (pilaDeshacer.length > MAX_DESHACER) pilaDeshacer.shift();
+      guardarPila();
+    }
+    renderDeshacer();
+  }
+}
+function deshacer() {
+  const a = pilaDeshacer.pop();
+  if (!a) { toast('No hay nada que deshacer'); return; }
+  guardarPila();
+  renderDeshacer();
+  for (const { col, id, antes } of [...a.cambios].reverse()) {
+    const arr = db[col], i = arr.findIndex(x => x.id === id);
+    if (antes) {
+      const rest = { ...antes, updatedAt: Date.now() };
+      if (i >= 0) arr[i] = rest; else arr.push(rest);
+    } else if (i >= 0) {
+      arr[i] = { ...arr[i], deleted: true, updatedAt: Date.now() };
+    }
+  }
+  guardarDB();
+  marcarCambio();
+  FX.vibrar();
+  preparar();
+  if (viendoId && !CICLOS.some(c => c.id === viendoId)) viendoId = null;
+  render();
+  toast(`Deshecho: ${a.desc}`);
+}
+function renderDeshacer() {
+  const b = $('#btnDeshacer');
+  const ultima = pilaDeshacer[pilaDeshacer.length - 1];
+  b.hidden = !ultima;
+  const t = ultima ? `Deshacer: ${ultima.desc}` : 'Deshacer';
+  b.title = t; b.setAttribute('aria-label', t);
+}
 
 /* ---------------- Ciclos ----------------
    Un gasto pertenece al ciclo indicado en cicloId (historial importado) o,
@@ -507,18 +565,19 @@ $('#fGasto').addEventListener('submit', e => {
     const prev = db.gastos.find(x => x.id === editGasto);
     if (prev && prev.cicloId && prev.fecha !== fecha) obj.cicloId = '';
   } else { obj.cicloId = ''; obj.creado = Date.now(); }
-  upsert('gastos', obj);
+  const desc = editGasto ? (ing ? 'editar ingreso' : 'editar gasto') : (gastoDeuda ? `pago de ${cop(monto)}` : ing ? `ingreso de ${cop(monto)}` : `gasto de ${cop(monto)}`);
+  accion(desc, () => upsert('gastos', obj));
   recienId = obj.id;
   if (vista === 'inicio') { preparar(); const cid = cicloIdDe(db.gastos.find(x => x.id === obj.id)); viendoId = cid === actualId ? null : cid; }
   render();
-  toast(editGasto ? (ing ? 'Ingreso actualizado' : 'Gasto actualizado') : (gastoDeuda ? `Pago registrado: ${cop(monto)}` : ing ? `+${cop(monto)} sumados al saldo` : `Gasto de ${cop(monto)} agregado`));
+  toast(editGasto ? (ing ? 'Ingreso actualizado' : 'Gasto actualizado') : (gastoDeuda ? `Pago registrado: ${cop(monto)}` : ing ? `+${cop(monto)} sumados al saldo` : `Gasto de ${cop(monto)} agregado`), true);
 });
 $('#gBorrar').addEventListener('click', () => {
   if (!editGasto || !confirm('¿Eliminar este movimiento?')) return;
-  borrar('gastos', editGasto);
+  accion('eliminar movimiento', () => borrar('gastos', editGasto));
   $('#dGasto').close();
   render();
-  toast('Movimiento eliminado');
+  toast('Movimiento eliminado', true);
 });
 $('#rapidos').addEventListener('click', e => {
   const b = e.target.closest('[data-suma]'); if (!b) return;
@@ -557,28 +616,32 @@ $('#fCiclo').addEventListener('submit', e => {
   FX.explosionEn(e.submitter);
   const nuevo = !editCiclo;
   const fechaC = $('#cFecha').value || hoyStr();
-  if (nuevo) {
-    // Gastos de ese mismo día registrados antes del pago se quedan en el ciclo anterior.
-    preparar();
-    const ultimo = [...CICLOS].reverse().find(c => !c.virtual);
-    if (ultimo && ultimo.fecha <= fechaC) {
-      vivos(db.gastos).filter(g => g.fecha === fechaC && !g.cicloId && cicloIdDe(g) === ultimo.id)
-        .forEach(g => upsert('gastos', { id: g.id, cicloId: ultimo.id }));
+  accion(nuevo ? 'nuevo ciclo' : 'editar ciclo', () => {
+    if (nuevo) {
+      // Gastos de ese mismo día registrados antes del pago se quedan en el ciclo anterior.
+      preparar();
+      const ultimo = [...CICLOS].reverse().find(c => !c.virtual);
+      if (ultimo && ultimo.fecha <= fechaC) {
+        vivos(db.gastos).filter(g => g.fecha === fechaC && !g.cicloId && cicloIdDe(g) === ultimo.id)
+          .forEach(g => upsert('gastos', { id: g.id, cicloId: ultimo.id }));
+      }
     }
-  }
-  upsert('ciclos', { id: editCiclo || uid('c'), fecha: fechaC, monto, nota: $('#cNota').value.trim() });
+    upsert('ciclos', { id: editCiclo || uid('c'), fecha: fechaC, monto, nota: $('#cNota').value.trim() });
+  });
   if (nuevo) viendoId = null;
   render();
-  toast(nuevo ? `¡Nuevo ciclo con ${cop(monto)}!` : 'Ciclo actualizado');
+  toast(nuevo ? `¡Nuevo ciclo con ${cop(monto)}!` : 'Ciclo actualizado', true);
 });
 $('#cBorrar').addEventListener('click', () => {
   if (!editCiclo || !confirm('¿Eliminar este ciclo? Sus gastos pasarán al ciclo anterior según su fecha.')) return;
-  db.gastos.filter(g => g.cicloId === editCiclo && !g.deleted).forEach(g => upsert('gastos', { id: g.id, cicloId: '' }));
-  borrar('ciclos', editCiclo);
+  accion('eliminar ciclo', () => {
+    db.gastos.filter(g => g.cicloId === editCiclo && !g.deleted).forEach(g => upsert('gastos', { id: g.id, cicloId: '' }));
+    borrar('ciclos', editCiclo);
+  });
   $('#dCiclo').close();
   viendoId = null;
   render();
-  toast('Ciclo eliminado');
+  toast('Ciclo eliminado', true);
 });
 
 /* ---------------- Diálogo: deuda ---------------- */
@@ -606,16 +669,17 @@ $('#fDeuda').addEventListener('submit', e => {
     toast('Escribe nombre, cuota y día de pago'); return;
   }
   FX.vibrar();
-  upsert('deudas', { id: editDeuda || uid('d'), nombre, monto, dia, activa: !$('#dTerminada').checked });
+  accion(editDeuda ? 'editar deuda' : 'nueva deuda', () =>
+    upsert('deudas', { id: editDeuda || uid('d'), nombre, monto, dia, activa: !$('#dTerminada').checked }));
   render();
-  toast(editDeuda ? 'Deuda actualizada' : 'Deuda agregada');
+  toast(editDeuda ? 'Deuda actualizada' : 'Deuda agregada', true);
 });
 $('#dBorrar').addEventListener('click', () => {
   if (!editDeuda || !confirm('¿Eliminar esta deuda? Los pagos ya registrados se conservan como gastos.')) return;
-  borrar('deudas', editDeuda);
+  accion('eliminar deuda', () => borrar('deudas', editDeuda));
   $('#dDeuda').close();
   render();
-  toast('Deuda eliminada');
+  toast('Deuda eliminada', true);
 });
 
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
@@ -739,13 +803,27 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
 
 /* ---------------- Toast ---------------- */
 let toastT;
-function toast(msg) {
+function toast(msg, conDeshacer) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800);
+  if (conDeshacer && pilaDeshacer.length) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-deshacer'; b.textContent = 'Deshacer';
+    b.addEventListener('click', () => { t.hidden = true; deshacer(); });
+    t.append(b);
+  }
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, conDeshacer ? 5000 : 2800);
 }
+$('#btnDeshacer').addEventListener('click', deshacer);
+// Ctrl+Z / Cmd+Z en el computador (fuera de los campos de texto)
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea, dialog')) {
+    e.preventDefault(); deshacer();
+  }
+});
 
 /* ---------------- Arranque ---------------- */
 render();
+renderDeshacer();
 FX.moverIndicador();
 FX.revelar($('#v-inicio'));
 if (document.fonts) document.fonts.ready.then(() => FX.moverIndicador());

@@ -665,3 +665,16 @@ label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
 @keyframes menear { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) scale(1.1); } 60% { transform: rotate(10deg) scale(1.05); } }
 @keyframes empujarIzq { 50% { transform: translateX(-3px); } }
 @keyframes empujarDer { 50% { transform: translateX(3px); } }
+
+/* ============ v2.4: deshacer ============ */
+.btn-deshacer[hidden] { display: none; }
+.btn-deshacer svg { color: var(--accent); stroke-width: 2.4; }
+.btn-deshacer { animation: aparecer .35s var(--resorte) both; }
+@media (hover: hover) { .btn-deshacer:hover { transform: rotate(-25deg) scale(1.08); } }
+.toast { display: flex; align-items: center; gap: 14px; width: max-content; text-align: left; }
+.toast-deshacer {
+  border: 0; background: none; padding: 4px 2px; cursor: pointer; flex-shrink: 0;
+  font: inherit; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 13px;
+}
+:root:not([data-oscuro="1"]) .toast-deshacer { color: #c4b5fd; }
+:root[data-oscuro="1"] .toast-deshacer { color: #7c3aed; }

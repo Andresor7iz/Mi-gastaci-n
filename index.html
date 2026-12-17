@@ -38,6 +38,9 @@
   <h1 id="titulo">Mi gastación</h1>
   <div class="top-acc">
     <button id="estadoSync" class="sync-pill" type="button" aria-label="Estado de sincronización"><span class="dot"></span><span class="txt">…</span></button>
+    <button id="btnDeshacer" class="btn-tema btn-deshacer" type="button" aria-label="Deshacer" title="Deshacer" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
     <button id="btnTema" class="btn-tema" type="button" aria-label="Cambiar entre modo claro y oscuro">
       <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
       <svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -144,7 +147,7 @@
         <label class="btn">Importar respaldo<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
       </div>
     </div>
-    <p class="muted peq centro">Mi gastación · v2.3 · Valores en pesos colombianos (COP)</p>
+    <p class="muted peq centro">Mi gastación · v2.4 · Valores en pesos colombianos (COP)</p>
   </section>
 </main>
 
