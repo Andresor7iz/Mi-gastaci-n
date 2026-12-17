@@ -531,6 +531,11 @@ function ponerTipo(t) {
   $('#gNota').placeholder = ing ? 'Ej: me pagaron lo que me debían, venta…' : 'Ej: almuerzo, gasolina…';
 }
 $('#gTipo').addEventListener('change', () => ponerTipo(tipoGasto()));
+// La descripción del gasto se escribe siempre en mayúsculas (sin mover el cursor).
+$('#gNota').addEventListener('input', e => {
+  const el = e.target, a = el.selectionStart, b = el.selectionEnd, M = el.value.toLocaleUpperCase('es');
+  if (M !== el.value) { el.value = M; try { el.setSelectionRange(a, b); } catch { /* sin cursor */ } }
+});
 function abrirGasto(id, deuda, tipo) {
   const g = id ? db.gastos.find(x => x.id === id) : null;
   editGasto = g ? g.id : null;
@@ -559,7 +564,7 @@ $('#fGasto').addEventListener('submit', e => {
   FX.explosionEn(e.submitter);
   const fecha = $('#gFecha').value || hoyStr();
   const ing = !gastoDeuda && tipoGasto() === 'ingreso';
-  const obj = { id: editGasto || uid('g'), fecha, monto: ing ? -monto : monto, nota: $('#gNota').value.trim(), deudaId: gastoDeuda };
+  const obj = { id: editGasto || uid('g'), fecha, monto: ing ? -monto : monto, nota: $('#gNota').value.trim().toLocaleUpperCase('es'), deudaId: gastoDeuda };
   if (editGasto) {
     // Si cambia la fecha de un gasto importado, deja que la fecha decida su ciclo.
     const prev = db.gastos.find(x => x.id === editGasto);
@@ -683,6 +688,8 @@ $('#dBorrar').addEventListener('click', () => {
 });
 
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+// «Cancelar» es type=button: así Enter usa «Guardar» (el primer botón de envío del formulario).
+document.querySelectorAll('[data-cerrar]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close('cancel')));
 
 /* ---------------- Navegación ---------------- */
 function irA(v) {

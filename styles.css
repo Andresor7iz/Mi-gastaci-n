@@ -678,3 +678,7 @@ label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
 }
 :root:not([data-oscuro="1"]) .toast-deshacer { color: #c4b5fd; }
 :root[data-oscuro="1"] .toast-deshacer { color: #7c3aed; }
+
+/* Descripción del gasto en mayúsculas */
+input.mayus { text-transform: uppercase; }
+input.mayus::placeholder { text-transform: none; }

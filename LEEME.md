@@ -51,7 +51,7 @@ La hoja tendrá las pestañas **Resumen** (una fila por ciclo de pago, para que 
 
 - **💰 Me pagaron:** el día que te pagan, empieza un ciclo nuevo con tu saldo de ese día.
 - **💵 Me entró dinero** suma un ingreso extra al saldo del ciclo (por ejemplo, plata que te debían). Se ve en verde; los gastos, en rojo.
-- **＋** agrega un gasto: monto, fecha (por defecto hoy) y descripción. Hay botones rápidos de +5 mil, +10 mil, etc.
+- **＋** agrega un gasto: monto, fecha (por defecto hoy) y descripción, que se escribe en MAYÚSCULAS. Hay botones rápidos de +5 mil, +10 mil, etc. Al oprimir **Enter** (o «OK» en el teclado del iPhone) se guarda, igual que con **Guardar**; lo mismo en las deudas y en «Me pagaron».
 - Si tocas un gasto, puedes editarlo o eliminarlo. Si tocas **Saldo inicial**, puedes corregir el ciclo.
 - **↶ Deshacer:** si te equivocas al agregar, editar o eliminar un gasto, ciclo o deuda, toca «Deshacer» en el aviso de abajo o el botón ↶ de arriba. Se pueden deshacer las últimas 20 acciones, una por una (en el PC también con Ctrl+Z).
 - Con las flechas **‹ ›** ves los ciclos anteriores. Si tocas la fecha, vuelves al actual.
