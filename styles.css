@@ -678,3 +678,55 @@ label.check input { width: 22px; height: 22px; accent-color: var(--accent); }
 }
 :root:not([data-oscuro="1"]) .toast-deshacer { color: #c4b5fd; }
 :root[data-oscuro="1"] .toast-deshacer { color: #7c3aed; }
+
+/* ============ v2.5: mayúsculas, bolsillos y deshacer más visible ============ */
+input.mayus { text-transform: uppercase; }
+input.mayus::placeholder { text-transform: none; }
+#lista .item .desc { text-transform: uppercase; }
+#lista .item .desc .sin { text-transform: none; }
+select {
+  font: inherit; width: 100%; margin-top: 6px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--surface-solid); color: var(--text);
+}
+select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* Bolsillos en la tarjeta principal */
+.bolsillo-res {
+  display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin: -6px 0 14px; padding: 8px 12px; border-radius: 14px;
+  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22);
+  font-size: 13.5px; font-weight: 600; color: rgba(255,255,255,.92);
+}
+.bolsillo-res b { font-family: var(--f-display); font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; margin-left: 4px; }
+
+/* Lista de bolsillos */
+.bolsillos { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; scroll-snap-type: x mandatory; }
+.bolsillos::-webkit-scrollbar { display: none; }
+.bolsa {
+  flex: 0 0 auto; min-width: 180px; scroll-snap-align: start;
+  display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 22px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sombra); color: var(--text);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.bolsa-cab { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+.bolsa-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 11px; font-size: 18px; background: linear-gradient(135deg,#f472b6,#a855f7); color: #fff; }
+.bolsa-nom { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px; }
+.bolsa-val { font-family: var(--f-display); font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.4px; }
+.bolsa-acc { display: flex; gap: 6px; }
+.btn.mini-btn { padding: 7px 10px; font-size: 13px; border-radius: 11px; background: var(--grad-btn); color: #fff; }
+.btn.mini-btn.suave { background: var(--surface-2); color: var(--accent); }
+.bolsa.nueva {
+  align-items: center; justify-content: center; text-align: center; cursor: pointer; font-weight: 700; color: var(--accent);
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: none; max-width: 200px;
+}
+.bolsa.nueva .bolsa-ico { background: var(--surface-2); color: var(--accent); font-size: 20px; }
+.bolsa:active, .bolsa-cab:active { transform: scale(.97); }
+#lista .item.bolsillo .m { color: var(--accent); }
+.badge.bolsillo { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); text-transform: uppercase; }
+#mTipo { margin: 4px 0 6px; }
+
+/* Deshacer: botón tipo píldora, fácil de tocar */
+.toast-deshacer {
+  padding: 7px 12px !important; border-radius: 999px; font-size: 13px;
+  background: color-mix(in srgb, var(--bg) 18%, transparent) !important;
+}

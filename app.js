@@ -7,7 +7,7 @@
 const DATA_KEY = 'gq_data_v2';
 const OLD_KEY = 'gq_data_v1';
 const CFG_KEY = 'gq_cfg_v1';
-const COLECCIONES = ['gastos', 'ciclos', 'deudas'];
+const COLECCIONES = ['gastos', 'ciclos', 'deudas', 'bolsillos'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
@@ -44,7 +44,7 @@ let db = cargarJSON(DATA_KEY);
 if (!db) {
   // Migración desde la versión 1 (quincenas fijas): se conservan los gastos.
   const v1 = cargarJSON(OLD_KEY);
-  db = { gastos: [], ciclos: [], deudas: [] };
+  db = { gastos: [], ciclos: [], deudas: [], bolsillos: [] };
   if (v1 && Array.isArray(v1.gastos)) {
     db.gastos = v1.gastos.map(g => ({ id: g.id, fecha: g.fecha, monto: g.monto, nota: g.nota || '', deudaId: '', cicloId: '', updatedAt: Date.now(), deleted: !!g.deleted }));
   }
@@ -177,10 +177,13 @@ function resumenDe(c) {
   const gs = porCiclo.get(c.id) || [];
   // Los ingresos extra se guardan como movimientos con monto negativo.
   const deudas = gs.filter(g => g.deudaId).reduce((s, g) => s + (Number(g.monto) || 0), 0);
-  const otros = gs.filter(g => !g.deudaId && Number(g.monto) > 0).reduce((s, g) => s + Number(g.monto), 0);
-  const extra = gs.filter(g => !g.deudaId && Number(g.monto) < 0).reduce((s, g) => s - Number(g.monto), 0);
+  // Lo que se aparta en bolsillos sale del disponible pero no cuenta como gasto.
+  const libres = gs.filter(g => !g.deudaId && !g.bolsilloId);
+  const otros = libres.filter(g => Number(g.monto) > 0).reduce((s, g) => s + Number(g.monto), 0);
+  const extra = libres.filter(g => Number(g.monto) < 0).reduce((s, g) => s - Number(g.monto), 0);
+  const ahorro = gs.filter(g => g.bolsilloId).reduce((s, g) => s + (Number(g.monto) || 0), 0);
   const inicial = Number(c.monto) || 0;
-  return { c, gs, deudas, otros, extra, total: deudas + otros, inicial, base: inicial + extra, disp: inicial + extra - deudas - otros };
+  return { c, gs, deudas, otros, extra, ahorro, total: deudas + otros, inicial, base: inicial + extra, disp: inicial + extra - deudas - otros - ahorro };
 }
 
 /* ---------------- Deudas ---------------- */
@@ -220,7 +223,20 @@ function estadoDeuda(d) {
 }
 const deudaActiva = d => !(d.activa === false || d.activa === 'FALSE' || d.activa === 'false');
 
-const esIngreso = g => !g.deudaId && Number(g.monto) < 0;
+const esIngreso = g => !g.deudaId && !g.bolsilloId && Number(g.monto) < 0;
+
+/* ---------------- Bolsillos ----------------
+   Un bolsillo guarda dinero apartado. Cada movimiento es un registro de
+   «gastos» con bolsilloId: monto positivo = apartar (sale del disponible del
+   ciclo), negativo = sacar (vuelve al disponible). El saldo del bolsillo es la
+   suma de sus movimientos. */
+const nombreBolsillo = id => (db.bolsillos.find(b => b.id === id) || {}).nombre || 'bolsillo';
+// Saldo en bolsillos hasta el ciclo de índice hastaIdx (sin límite = todo).
+function saldoBolsillos(bid, hastaIdx) {
+  return vivos(db.gastos).filter(g => g.bolsilloId && (!bid || g.bolsilloId === bid) && (hastaIdx == null || idxDe(cicloIdDe(g)) <= hastaIdx))
+    .reduce((s, g) => s + (Number(g.monto) || 0), 0);
+}
+const hayBolsillos = () => vivos(db.bolsillos).length > 0 || vivos(db.gastos).some(g => g.bolsilloId);
 
 /* ---------------- Render ---------------- */
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -243,10 +259,11 @@ function renderInicio() {
   $('#pSig').style.visibility = c && i < CICLOS.length - 1 ? 'visible' : 'hidden';
   $('#btnPago').hidden = !esActual;
   $('#btnExtra').hidden = !c || c.virtual;
+  renderBolsillos(esActual);
 
   if (!c) {
     lbl.innerHTML = `Sin ciclos aún<small>Empieza con «Me pagaron»</small>`;
-    pintarResumen({ inicial: 0, base: 0, extra: 0, total: 0, deudas: 0, otros: 0, disp: 0 }, 'Toca «Me pagaron» para iniciar tu primer ciclo');
+    pintarResumen({ inicial: 0, base: 0, extra: 0, ahorro: 0, total: 0, deudas: 0, otros: 0, disp: 0 }, 'Toca «Me pagaron» para iniciar tu primer ciclo', saldoBolsillos());
     pintarLista([]);
     return;
   }
@@ -258,11 +275,11 @@ function renderInicio() {
     lbl.innerHTML = `${fCorta(c.fecha)} – ${fin ? fCorta(fin) : 'hoy'}<small class="${esActual ? '' : 'otra'}">${esActual ? `Ciclo actual · día ${Math.max(1, n)}` : 'Toca para volver al actual'}</small>`;
   }
   const r = resumenDe(c);
-  pintarResumen(r, null);
+  pintarResumen(r, null, saldoBolsillos(null, esActual ? null : i));
   pintarLista(r.gs);
 }
 
-function pintarResumen(r, aviso) {
+function pintarResumen(r, aviso, enBolsillos) {
   const ri = $('#rInicial');
   if (r.inicial > 0) { ri.classList.remove('vacio'); FX.contar(ri, r.inicial, cop); }
   else { ri.textContent = '＋ Agregar'; ri.dataset.v = 0; ri.classList.add('vacio'); }
@@ -270,12 +287,18 @@ function pintarResumen(r, aviso) {
   const hero = $('#rDisp');
   FX.contar(hero, r.disp, cop);
   hero.classList.toggle('neg', r.disp < 0);
+  const rb = $('#rBolsillo');
+  rb.hidden = !hayBolsillos();
+  if (!rb.hidden) {
+    FX.contar($('#rBolsilloV'), enBolsillos, cop);
+    FX.contar($('#rTotalV'), r.disp + enBolsillos, cop);
+  }
   const pct = r.base > 0 ? (r.total / r.base) * 100 : (r.total > 0 ? 100 : 0);
   const barra = $('#rBarra');
   barra.style.width = Math.min(100, pct) + '%';
   barra.className = pct > 100 ? 'excedido' : pct >= 85 ? 'alto' : '';
   barra.parentElement.setAttribute('aria-valuenow', Math.round(pct));
-  const extra = r.extra > 0 ? ` · Extra +${cop(r.extra)}` : '';
+  const extra = (r.extra > 0 ? ` · Extra +${cop(r.extra)}` : '') + (r.ahorro ? ` · ${r.ahorro > 0 ? 'Apartado' : 'Sacado de bolsillos'} ${cop(Math.abs(r.ahorro))}` : '');
   $('#rSub').textContent = aviso || (r.base > 0
     ? `${Math.round(pct)}% gastado · Deudas ${cop(r.deudas)} · Otros ${cop(r.otros)}${extra}`
     : `Deudas ${cop(r.deudas)} · Otros ${cop(r.otros)}${extra}`);
@@ -293,12 +316,18 @@ function pintarLista(gs) {
   }
   const orden = [...gs].sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || b.updatedAt) - (a.creado || a.updatedAt) || b.id.localeCompare(a.id));
   const porDia = {};
-  orden.forEach(g => { if (!esIngreso(g)) porDia[g.fecha] = (porDia[g.fecha] || 0) + (Number(g.monto) || 0); });
+  orden.forEach(g => { if (!esIngreso(g) && !g.bolsilloId) porDia[g.fecha] = (porDia[g.fecha] || 0) + (Number(g.monto) || 0); });
   let html = '', diaAct = '', i = 0;
   for (const g of orden) {
     if (g.fecha !== diaAct) {
       diaAct = g.fecha;
       html += `<div class="dia" style="--i:${Math.min(i++, 14)}"><span>${diaLargo(g.fecha)}</span><span>${porDia[g.fecha] ? '−' + cop(porDia[g.fecha]) : ''}</span></div>`;
+    }
+    if (g.bolsilloId) {
+      const sale = Number(g.monto) >= 0;
+      const desc = g.nota ? esc(g.nota) : `<span class="sin">${sale ? 'Apartado a' : 'Sacado de'} ${esc(nombreBolsillo(g.bolsilloId))}</span>`;
+      html += `<button class="item bolsillo${g.id === recienId ? ' recien' : ''}" data-mov="${esc(g.id)}" type="button" style="--i:${Math.min(i++, 14)}">${avatar(g)}<span class="desc">${desc}${g.nota ? `<span class="det">${sale ? 'Apartado a' : 'Sacado de'} ${esc(nombreBolsillo(g.bolsilloId))}</span>` : ''}</span><span class="m">${sale ? '−' : '+'}${cop(Math.abs(g.monto))}</span></button>`;
+      continue;
     }
     const ing = esIngreso(g);
     const desc = g.nota ? esc(g.nota) : `<span class="sin">${ing ? 'Ingreso' : 'Gasto'}</span>`;
@@ -312,8 +341,28 @@ function pintarLista(gs) {
 const AV = ['linear-gradient(135deg,#7c3aed,#a855f7)', 'linear-gradient(135deg,#db2777,#f472b6)', 'linear-gradient(135deg,#ea580c,#fb923c)',
   'linear-gradient(135deg,#0891b2,#22d3ee)', 'linear-gradient(135deg,#059669,#34d399)', 'linear-gradient(135deg,#4f46e5,#818cf8)'];
 const AV_DEUDA = 'linear-gradient(135deg,#1d4ed8,#257de0)';
+const AV_BOLSILLO = 'linear-gradient(135deg,#f472b6,#a855f7)';
+
+function renderBolsillos(esActual) {
+  const sec = $('#secBolsillos');
+  sec.hidden = !esActual;
+  if (!esActual) return;
+  const bs = vivos(db.bolsillos).sort((a, b) => (a.creado || 0) - (b.creado || 0) || a.nombre.localeCompare(b.nombre, 'es'));
+  const total = saldoBolsillos();
+  $('#totBolsillos').textContent = bs.length ? cop(total) : '';
+  $('#bolsillos').innerHTML = bs.map(b => `<div class="bolsa" data-bolsillo="${esc(b.id)}">
+      <button class="bolsa-cab" data-editar-bolsillo="${esc(b.id)}" type="button"><span class="bolsa-ico" aria-hidden="true">🐷</span><span class="bolsa-nom">${esc(b.nombre)}</span></button>
+      <span class="bolsa-val">${cop(saldoBolsillos(b.id))}</span>
+      <span class="bolsa-acc">
+        <button class="btn mini-btn" data-apartar="${esc(b.id)}" type="button">＋ Apartar</button>
+        <button class="btn mini-btn suave" data-sacar="${esc(b.id)}" type="button">Sacar</button>
+      </span>
+    </div>`).join('') +
+    `<button class="bolsa nueva" id="btnNuevoBolsillo" type="button"><span class="bolsa-ico" aria-hidden="true">＋</span><span>${bs.length ? 'Nuevo bolsillo' : 'Crea un bolsillo para apartar ahorros'}</span></button>`;
+}
 function inicial(t) { t = String(t || '').trim(); return t ? esc(t[0].toUpperCase()) : '$'; }
 function avatar(g) {
+  if (g.bolsilloId) return `<span class="avatar" style="--av:${AV_BOLSILLO}" aria-hidden="true">🐷</span>`;
   if (g.deudaId) return `<span class="avatar" style="--av:${AV_DEUDA}" aria-hidden="true">${inicial(g.nota)}</span>`;
   if (esIngreso(g)) return `<span class="avatar" style="--av:linear-gradient(135deg,#059669,#34d399)" aria-hidden="true">+</span>`;
   const t = String(g.nota || '').trim().toLowerCase();
@@ -443,6 +492,7 @@ function mostrarTip(r) {
     <div class="r"><span>Total gastado</span><span>${cop(r.total)}</span></div>
     <div class="r"><span>Saldo inicial</span><span>${r.inicial ? cop(r.inicial) : '—'}</span></div>
     ${r.extra ? `<div class="r"><span>Ingresos extra</span><span>+${cop(r.extra)}</span></div>` : ''}
+    ${r.ahorro ? `<div class="r"><span>${r.ahorro > 0 ? 'Apartado en bolsillos' : 'Sacado de bolsillos'}</span><span>${cop(Math.abs(r.ahorro))}</span></div>` : ''}
     ${r.base ? `<div class="r"><span>Disponible</span><span>${cop(r.disp)}</span></div>` : ''}`;
 }
 
@@ -471,7 +521,8 @@ const esVerdad = v => v === true || v === 'TRUE' || v === 'true';
 function normalizar(col, o) {
   const n = { ...o, id: String(o.id), monto: Number(o.monto) || 0, updatedAt: Number(o.updatedAt) || 0, deleted: esVerdad(o.deleted) };
   if ('nota' in o) n.nota = String(o.nota ?? '');
-  if (col === 'gastos') { n.fecha = String(o.fecha).slice(0, 10); n.deudaId = o.deudaId ? String(o.deudaId) : ''; n.cicloId = o.cicloId ? String(o.cicloId) : ''; }
+  if (col === 'gastos') { n.fecha = String(o.fecha).slice(0, 10); n.deudaId = o.deudaId ? String(o.deudaId) : ''; n.cicloId = o.cicloId ? String(o.cicloId) : ''; n.bolsilloId = o.bolsilloId ? String(o.bolsilloId) : ''; }
+  if (col === 'bolsillos') { n.nombre = String(o.nombre ?? ''); n.creado = Number(o.creado) || 0; }
   if (col === 'ciclos') n.fecha = String(o.fecha).slice(0, 10);
   if (col === 'deudas') { n.nombre = String(o.nombre ?? ''); n.dia = Number(o.dia) || 1; n.activa = !(o.activa === false || o.activa === 'FALSE' || o.activa === 'false'); }
   return n;
@@ -492,7 +543,7 @@ async function sincronizar(manual) {
     const res = await fetch(cfg.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ v: 2, gastos: db.gastos, ciclos: db.ciclos, deudas: db.deudas })
+      body: JSON.stringify({ v: 3, gastos: db.gastos, ciclos: db.ciclos, deudas: db.deudas, bolsillos: db.bolsillos })
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -501,6 +552,8 @@ async function sincronizar(manual) {
     for (const k of COLECCIONES) db[k] = fusionar(db[k], (data[k] || []).map(o => normalizar(k, o)));
     guardarDB();
     cfg.lastSync = Date.now(); cfg.error = '';
+    // Un Code.gs viejo no guarda los bolsillos en la hoja: aquí siguen a salvo, pero hay que actualizarlo.
+    if (!Array.isArray(data.bolsillos) && hayBolsillos()) cfg.error = 'para guardar los bolsillos en Google Sheets, pega la versión nueva de Code.gs y haz Implementar → Nueva versión';
     if (cfg.cambios === marca) cfg.dirty = false;
     ok = true;
   } catch (e) {
@@ -517,6 +570,8 @@ async function sincronizar(manual) {
 }
 
 /* ---------------- Entrada de montos ---------------- */
+const mayus = s => String(s || '').trim().toLocaleUpperCase('es-CO');
+document.querySelectorAll('input.mayus').forEach(el => el.addEventListener('blur', () => { el.value = el.value.toLocaleUpperCase('es-CO'); }));
 const leerMonto = s => Number(String(s).replace(/\D/g, '')) || 0;
 const ponerMonto = (el, n) => { el.value = n ? `$ ${fmtNum.format(n)}` : ''; };
 document.querySelectorAll('input.monto').forEach(el => el.addEventListener('input', () => ponerMonto(el, leerMonto(el.value))));
@@ -559,7 +614,7 @@ $('#fGasto').addEventListener('submit', e => {
   FX.explosionEn(e.submitter);
   const fecha = $('#gFecha').value || hoyStr();
   const ing = !gastoDeuda && tipoGasto() === 'ingreso';
-  const obj = { id: editGasto || uid('g'), fecha, monto: ing ? -monto : monto, nota: $('#gNota').value.trim(), deudaId: gastoDeuda };
+  const obj = { id: editGasto || uid('g'), fecha, monto: ing ? -monto : monto, nota: mayus($('#gNota').value), deudaId: gastoDeuda };
   if (editGasto) {
     // Si cambia la fecha de un gasto importado, deja que la fecha decida su ciclo.
     const prev = db.gastos.find(x => x.id === editGasto);
@@ -574,10 +629,11 @@ $('#fGasto').addEventListener('submit', e => {
 });
 $('#gBorrar').addEventListener('click', () => {
   if (!editGasto || !confirm('¿Eliminar este movimiento?')) return;
+  const g = db.gastos.find(x => x.id === editGasto);
   accion('eliminar movimiento', () => borrar('gastos', editGasto));
   $('#dGasto').close();
   render();
-  toast('Movimiento eliminado', true);
+  toast(`Eliminado: ${g && g.nota ? g.nota + ' · ' : ''}${cop(Math.abs(g ? g.monto : 0))}`, true, 9000);
 });
 $('#rapidos').addEventListener('click', e => {
   const b = e.target.closest('[data-suma]'); if (!b) return;
@@ -599,7 +655,8 @@ function abrirCiclo(id) {
   const act = CICLOS.find(x => x.id === actualId);
   const hint = $('#cHint');
   if (!c && act && !act.virtual) {
-    hint.innerHTML = `Del ciclo actual (desde ${fCorta(act.fecha)}) te quedan <b>${cop(resumenDe(act).disp)}</b>. Escribe el saldo total que tienes hoy, ya con el pago.`;
+    const enB = saldoBolsillos();
+    hint.innerHTML = `Del ciclo actual (desde ${fCorta(act.fecha)}) te quedan <b>${cop(resumenDe(act).disp)}</b>. Escribe el saldo total que tienes hoy, ya con el pago${enB ? `, <b>sin contar</b> lo que tienes en bolsillos (${cop(enB)})` : ''}.`;
   } else if (!c) {
     hint.textContent = 'Escribe el saldo total con el que arrancas este ciclo.';
   } else {
@@ -682,7 +739,118 @@ $('#dBorrar').addEventListener('click', () => {
   toast('Deuda eliminada', true);
 });
 
+/* ---------------- Diálogo: bolsillo ---------------- */
+let editBolsillo = null;
+function abrirBolsillo(id) {
+  const b = id ? db.bolsillos.find(x => x.id === id) : null;
+  editBolsillo = b ? b.id : null;
+  $('#dBolsilloT').textContent = b ? 'Editar bolsillo' : '🐷 Nuevo bolsillo';
+  $('#bNombre').value = b ? b.nombre : '';
+  $('#bSaldo').textContent = b ? `Saldo: ${cop(saldoBolsillos(b.id))}` : 'Aparta aquí dinero que no quieres gastar. No se cuenta en el disponible.';
+  $('#bBorrar').hidden = !b;
+  $('#dBolsillo').showModal();
+  if (!b) setTimeout(() => $('#bNombre').focus(), 60);
+}
+$('#fBolsillo').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value === 'cancel') return;
+  const nombre = $('#bNombre').value.trim();
+  if (!nombre) { e.preventDefault(); FX.sacudir($('#bNombre')); toast('Escribe un nombre para el bolsillo'); return; }
+  FX.vibrar();
+  const obj = { id: editBolsillo || uid('b'), nombre };
+  if (!editBolsillo) obj.creado = Date.now();
+  accion(editBolsillo ? 'editar bolsillo' : 'nuevo bolsillo', () => upsert('bolsillos', obj));
+  render();
+  toast(editBolsillo ? 'Bolsillo actualizado' : `Bolsillo «${nombre}» creado`, true);
+});
+$('#bBorrar').addEventListener('click', () => {
+  if (!editBolsillo) return;
+  const saldo = saldoBolsillos(editBolsillo);
+  if (!confirm(saldo > 0 ? `¿Eliminar este bolsillo? Sus ${cop(saldo)} vuelven a tu disponible.` : '¿Eliminar este bolsillo?')) return;
+  const id = editBolsillo;
+  accion('eliminar bolsillo', () => {
+    if (saldo) upsert('gastos', { id: uid('g'), fecha: hoyStr(), monto: -saldo, nota: '', deudaId: '', cicloId: '', bolsilloId: id, creado: Date.now() });
+    borrar('bolsillos', id);
+  });
+  $('#dBolsillo').close();
+  render();
+  toast('Bolsillo eliminado', true, 9000);
+});
+
+/* ---------------- Diálogo: apartar / sacar de un bolsillo ---------------- */
+let editMov = null;
+const tipoMov = () => (document.querySelector('input[name=mTipo]:checked') || {}).value || 'apartar';
+function ponerTipoMov(t) {
+  document.querySelector(`input[name=mTipo][value=${t}]`).checked = true;
+  if (!editMov) $('#dMovT').textContent = t === 'sacar' ? 'Sacar del bolsillo' : 'Apartar en bolsillo';
+  pintarSaldoMov();
+}
+function pintarSaldoMov() {
+  const bid = $('#mBolsillo').value;
+  if (!bid) { $('#mSaldo').textContent = ''; return; }
+  const prev = editMov ? db.gastos.find(x => x.id === editMov) : null;
+  const saldo = saldoBolsillos(bid) - (prev && prev.bolsilloId === bid ? Number(prev.monto) : 0);
+  const act = CICLOS.find(c => c.id === actualId);
+  const disp = act ? resumenDe(act).disp + (prev ? Number(prev.monto) : 0) : 0;
+  $('#mSaldo').innerHTML = `En el bolsillo: <b>${cop(saldo)}</b> · Disponible: <b>${cop(disp)}</b>`;
+}
+$('#mTipo').addEventListener('change', () => ponerTipoMov(tipoMov()));
+$('#mBolsillo').addEventListener('change', pintarSaldoMov);
+function abrirMov(id, bolsilloId, tipo) {
+  const g = id ? db.gastos.find(x => x.id === id) : null;
+  editMov = g ? g.id : null;
+  const bid = g ? g.bolsilloId : bolsilloId;
+  const opciones = vivos(db.bolsillos);
+  if (bid && !opciones.some(b => b.id === bid)) { const b = db.bolsillos.find(x => x.id === bid); if (b) opciones.push(b); }
+  $('#mBolsillo').innerHTML = opciones.map(b => `<option value="${esc(b.id)}">${esc(b.nombre)}</option>`).join('');
+  $('#mBolsillo').value = bid || (opciones[0] || {}).id || '';
+  $('#dMovT').textContent = g ? 'Editar movimiento de bolsillo' : '';
+  ponerTipoMov(g ? (Number(g.monto) < 0 ? 'sacar' : 'apartar') : (tipo || 'apartar'));
+  ponerMonto($('#mMonto'), g ? Math.abs(g.monto) : 0);
+  $('#mFecha').value = g ? g.fecha : hoyStr();
+  $('#mNota').value = g ? g.nota || '' : '';
+  $('#mBorrar').hidden = !g;
+  $('#dMov').showModal();
+  if (!g) setTimeout(() => $('#mMonto').focus(), 60);
+}
+$('#fMov').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value === 'cancel') return;
+  const monto = leerMonto($('#mMonto').value);
+  const bid = $('#mBolsillo').value;
+  if (!bid) { e.preventDefault(); toast('Primero crea un bolsillo'); return; }
+  if (!monto) { e.preventDefault(); FX.sacudir($('#mMonto')); toast('Escribe un monto'); return; }
+  const sacar = tipoMov() === 'sacar';
+  if (sacar) {
+    const prev = editMov ? db.gastos.find(x => x.id === editMov) : null;
+    const saldo = saldoBolsillos(bid) - (prev && prev.bolsilloId === bid ? Number(prev.monto) : 0);
+    if (monto > saldo) { e.preventDefault(); FX.sacudir($('#mMonto')); toast(`En el bolsillo solo hay ${cop(saldo)}`); return; }
+  }
+  FX.vibrar();
+  FX.explosionEn(e.submitter);
+  const obj = { id: editMov || uid('g'), fecha: $('#mFecha').value || hoyStr(), monto: sacar ? -monto : monto, nota: mayus($('#mNota').value), deudaId: '', bolsilloId: bid };
+  if (!editMov) { obj.cicloId = ''; obj.creado = Date.now(); }
+  const nom = nombreBolsillo(bid);
+  accion(editMov ? 'editar movimiento de bolsillo' : sacar ? `sacar ${cop(monto)} de ${nom}` : `apartar ${cop(monto)} en ${nom}`, () => upsert('gastos', obj));
+  recienId = obj.id;
+  render();
+  toast(editMov ? 'Movimiento actualizado' : sacar ? `${cop(monto)} volvieron al disponible` : `🐷 ${cop(monto)} apartados en ${nom}`, true);
+});
+$('#mBorrar').addEventListener('click', () => {
+  if (!editMov || !confirm('¿Eliminar este movimiento del bolsillo?')) return;
+  const g = db.gastos.find(x => x.id === editMov);
+  accion('eliminar movimiento de bolsillo', () => borrar('gastos', editMov));
+  $('#dMov').close();
+  render();
+  toast(`Eliminado: ${cop(Math.abs(g ? g.monto : 0))} de ${nombreBolsillo(g && g.bolsilloId)}`, true, 9000);
+});
+
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+// Enter guarda el formulario (sin esto, el navegador usaría el primer botón: «Cancelar»).
+document.querySelectorAll('dialog form').forEach(f => f.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox' || e.target.type === 'radio') return;
+  e.preventDefault();
+  const ok = f.querySelector('.btn.primario');
+  if (f.requestSubmit) f.requestSubmit(ok); else ok.click();
+}));
 
 /* ---------------- Navegación ---------------- */
 function irA(v) {
@@ -726,7 +894,17 @@ function cambiarCiclo(delta) {
 $('#pAnt').addEventListener('click', () => cambiarCiclo(-1));
 $('#pSig').addEventListener('click', () => cambiarCiclo(1));
 $('#pLbl').addEventListener('click', () => { if (viendoId) { viendoId = null; FX.vibrar(); render(); } });
-$('#lista').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) abrirGasto(b.dataset.id); });
+$('#lista').addEventListener('click', e => {
+  const m = e.target.closest('[data-mov]'); if (m) { abrirMov(m.dataset.mov); return; }
+  const b = e.target.closest('[data-id]'); if (b) abrirGasto(b.dataset.id);
+});
+$('#bolsillos').addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#btnNuevoBolsillo')) { FX.vibrar(); abrirBolsillo(); return; }
+  const a = t.closest('[data-apartar]'); if (a) { FX.vibrar(); abrirMov(null, a.dataset.apartar, 'apartar'); return; }
+  const s = t.closest('[data-sacar]'); if (s) { FX.vibrar(); abrirMov(null, s.dataset.sacar, 'sacar'); return; }
+  const ed = t.closest('[data-editar-bolsillo]'); if (ed) abrirBolsillo(ed.dataset.editarBolsillo);
+});
 $('#listaDeudas').addEventListener('click', e => {
   const p = e.target.closest('[data-pagar]');
   if (p) { FX.vibrar(); const d = db.deudas.find(x => x.id === p.dataset.pagar); if (d) abrirGasto(null, d); return; }
@@ -766,7 +944,8 @@ $('#btnCsv').addEventListener('click', () => {
   const ciclo = id => { const c = CICLOS.find(x => x.id === id); return c ? (c.virtual ? 'Sin ciclo' : `Desde ${c.fecha}`) : ''; };
   const filas = [['Fecha', 'Ciclo', 'Monto', 'Descripción', 'Tipo']];
   vivos(db.gastos).sort((a, b) => a.fecha.localeCompare(b.fecha))
-    .forEach(g => filas.push([g.fecha, ciclo(cicloIdDe(g)), Math.abs(g.monto), g.nota, g.deudaId ? 'Deuda' : esIngreso(g) ? 'Ingreso extra' : 'Otro']));
+    .forEach(g => filas.push([g.fecha, ciclo(cicloIdDe(g)), Math.abs(g.monto), g.nota,
+      g.bolsilloId ? `${g.monto >= 0 ? 'Apartado a' : 'Sacado de'} bolsillo ${nombreBolsillo(g.bolsilloId)}` : g.deudaId ? 'Deuda' : esIngreso(g) ? 'Ingreso extra' : 'Otro']));
   descargar(`gastos-${hoyStr()}.csv`, '﻿' + filas.map(f => f.map(q).join(';')).join('\r\n'), 'text/csv');
 });
 $('#btnJson').addEventListener('click', () => descargar(`respaldo-mi-gastacion-${hoyStr()}.json`, JSON.stringify({ app: 'gastos-quincena', v: 2, ...db }, null, 1), 'application/json'));
@@ -803,15 +982,15 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
 
 /* ---------------- Toast ---------------- */
 let toastT;
-function toast(msg, conDeshacer) {
+function toast(msg, conDeshacer, ms) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
   if (conDeshacer && pilaDeshacer.length) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'toast-deshacer'; b.textContent = 'Deshacer';
+    b.type = 'button'; b.className = 'toast-deshacer'; b.textContent = '↶ Deshacer';
     b.addEventListener('click', () => { t.hidden = true; deshacer(); });
     t.append(b);
   }
-  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, conDeshacer ? 5000 : 2800);
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms || (conDeshacer ? 5000 : 2800));
 }
 $('#btnDeshacer').addEventListener('click', deshacer);
 // Ctrl+Z / Cmd+Z en el computador (fuera de los campos de texto)

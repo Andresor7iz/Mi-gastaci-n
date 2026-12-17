@@ -64,6 +64,10 @@
       <div class="hero-in">
         <span class="lbl">Disponible</span>
         <span class="hero" id="rDisp"></span>
+        <div class="bolsillo-res" id="rBolsillo" hidden>
+          <span>🐷 En bolsillos <b id="rBolsilloV"></b></span>
+          <span>Total <b id="rTotalV"></b></span>
+        </div>
         <div class="barra" role="progressbar" aria-label="Porcentaje del ingreso gastado"><div id="rBarra"></div></div>
         <p class="sub" id="rSub"></p>
         <div class="fila-res">
@@ -90,6 +94,11 @@
       <span class="txt"><b>Me entró dinero</b><small>Suma al saldo de este ciclo</small></span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>
+
+    <div id="secBolsillos">
+      <h2 class="sec">Bolsillos <span id="totBolsillos" class="cuenta"></span></h2>
+      <div id="bolsillos" class="bolsillos"></div>
+    </div>
 
     <h2 class="sec">Movimientos <span id="nGastos" class="cuenta"></span></h2>
     <div id="lista" class="lista"></div>
@@ -147,7 +156,7 @@
         <label class="btn">Importar respaldo<input id="fileImport" type="file" accept="application/json,.json" hidden></label>
       </div>
     </div>
-    <p class="muted peq centro">Mi gastación · v2.4 · Valores en pesos colombianos (COP)</p>
+    <p class="muted peq centro">Mi gastación · v2.5 · Valores en pesos colombianos (COP)</p>
   </section>
 </main>
 
@@ -183,7 +192,7 @@
       <input id="gFecha" type="date" required>
     </label>
     <label>Descripción
-      <input id="gNota" type="text" placeholder="Ej: almuerzo, gasolina…" autocomplete="off">
+      <input id="gNota" class="mayus" type="text" placeholder="Ej: almuerzo, gasolina…" autocomplete="off" autocapitalize="characters" enterkeyhint="done">
     </label>
     <div class="botones">
       <button class="btn peligro" id="gBorrar" type="button" hidden>Eliminar</button>
@@ -235,6 +244,55 @@
     <label class="check" id="dTerminadaFila"><input id="dTerminada" type="checkbox"> Deuda terminada (ya no se paga)</label>
     <div class="botones">
       <button class="btn peligro" id="dBorrar" type="button" hidden>Eliminar</button>
+      <span class="flex"></span>
+      <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
+      <button class="btn primario" value="ok" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Diálogo bolsillo -->
+<dialog id="dBolsillo" class="hoja">
+  <form method="dialog" id="fBolsillo">
+    <span class="asa" aria-hidden="true"></span>
+    <h3 id="dBolsilloT">🐷 Nuevo bolsillo</h3>
+    <p class="muted peq hint" id="bSaldo"></p>
+    <label>Nombre
+      <input id="bNombre" type="text" placeholder="Ej: Ahorro, Viaje, Emergencias…" autocomplete="off" enterkeyhint="done">
+    </label>
+    <div class="botones">
+      <button class="btn peligro" id="bBorrar" type="button" hidden>Eliminar</button>
+      <span class="flex"></span>
+      <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
+      <button class="btn primario" value="ok" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Diálogo apartar / sacar de un bolsillo -->
+<dialog id="dMov" class="hoja">
+  <form method="dialog" id="fMov">
+    <span class="asa" aria-hidden="true"></span>
+    <h3 id="dMovT">Apartar en bolsillo</h3>
+    <fieldset class="seg" id="mTipo">
+      <label><input type="radio" name="mTipo" value="apartar" checked><span>🐷 Apartar</span></label>
+      <label><input type="radio" name="mTipo" value="sacar"><span>↩ Sacar</span></label>
+    </fieldset>
+    <label>Bolsillo
+      <select id="mBolsillo"></select>
+    </label>
+    <p class="muted peq hint" id="mSaldo"></p>
+    <label>Monto
+      <input id="mMonto" class="monto" inputmode="numeric" autocomplete="off" placeholder="$ 0">
+    </label>
+    <label>Fecha
+      <input id="mFecha" type="date" required>
+    </label>
+    <label>Nota (opcional)
+      <input id="mNota" class="mayus" type="text" placeholder="Ej: ahorro de la quincena" autocomplete="off" autocapitalize="characters" enterkeyhint="done">
+    </label>
+    <div class="botones">
+      <button class="btn peligro" id="mBorrar" type="button" hidden>Eliminar</button>
       <span class="flex"></span>
       <button class="btn" value="cancel" formnovalidate type="submit">Cancelar</button>
       <button class="btn primario" value="ok" type="submit">Guardar</button>

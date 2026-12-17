@@ -1,22 +1,24 @@
 /**
- * Mi gastación — conector con Google Sheets (versión 2: ciclos de pago y deudas).
+ * Mi gastación — conector con Google Sheets (versión 3: ciclos de pago, deudas y bolsillos).
  * Pega este código en la hoja: Extensiones > Apps Script, y publícalo como
  * "Aplicación web" (Ejecutar como: Yo · Usuarios con acceso: Cualquiera).
  * Si ya estaba publicado: Implementar > Gestionar implementaciones > ✏️ > Versión: Nueva versión.
  *
  * Los ingresos extra llegan en Gastos con monto negativo.
+ * Los movimientos de bolsillos llegan en Gastos con bolsilloId: positivo = apartar, negativo = sacar.
  *
  * La app envía todos sus registros; aquí se combinan con los de la hoja
  * (gana la versión más reciente según updatedAt) y se devuelve el resultado.
  */
 
-var VERSION = 2;
+var VERSION = 3;
 var TABS = {
-  Gastos: { key: 'gastos', cols: ['id', 'fecha', 'monto', 'nota', 'deudaId', 'cicloId', 'updatedAt', 'deleted'] },
+  Gastos: { key: 'gastos', cols: ['id', 'fecha', 'monto', 'nota', 'deudaId', 'cicloId', 'bolsilloId', 'updatedAt', 'deleted'] },
   Ciclos: { key: 'ciclos', cols: ['id', 'fecha', 'monto', 'nota', 'updatedAt', 'deleted'] },
-  Deudas: { key: 'deudas', cols: ['id', 'nombre', 'monto', 'dia', 'activa', 'updatedAt', 'deleted'] }
+  Deudas: { key: 'deudas', cols: ['id', 'nombre', 'monto', 'dia', 'activa', 'updatedAt', 'deleted'] },
+  Bolsillos: { key: 'bolsillos', cols: ['id', 'nombre', 'creado', 'updatedAt', 'deleted'] }
 };
-var TEXTO = ['id', 'nota', 'nombre', 'deudaId', 'cicloId'];
+var TEXTO = ['id', 'nota', 'nombre', 'deudaId', 'cicloId', 'bolsilloId'];
 
 function doGet() {
   return responder_(sincronizar_({}));
@@ -84,7 +86,7 @@ function sincronizarHoja_(ss, nombre, cols, entrantes) {
       if (c === 'deleted') return esVerdad_(v);
       if (c === 'activa') return !(v === false || v === 'FALSE' || v === 'false');
       if (v === undefined || v === null) return '';
-      if (c === 'monto' || c === 'updatedAt' || c === 'dia') return Number(v) || 0;
+      if (c === 'monto' || c === 'updatedAt' || c === 'dia' || c === 'creado') return Number(v) || 0;
       return v;
     });
   });
@@ -118,8 +120,8 @@ function actualizarResumen_(ss, datos) {
   var ciclos = datos.ciclos.filter(function (c) { return !esVerdad_(c.deleted); })
     .sort(function (a, b) { return String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id)); });
   var ids = {};
-  ciclos.forEach(function (c) { ids[c.id] = { c: c, deudas: 0, otros: 0, extra: 0, n: 0 }; });
-  var sinCiclo = { deudas: 0, otros: 0, extra: 0, n: 0 };
+  ciclos.forEach(function (c) { ids[c.id] = { c: c, deudas: 0, otros: 0, extra: 0, bolsillos: 0, n: 0 }; });
+  var sinCiclo = { deudas: 0, otros: 0, extra: 0, bolsillos: 0, n: 0 };
   datos.gastos.forEach(function (g) {
     if (esVerdad_(g.deleted)) return;
     var cid = g.cicloId && ids[g.cicloId] ? g.cicloId : null;
@@ -129,29 +131,30 @@ function actualizarResumen_(ss, datos) {
     }
     var acc = cid ? ids[cid] : sinCiclo;
     var m = Number(g.monto) || 0;
-    if (g.deudaId) acc.deudas += m; else if (m < 0) acc.extra -= m; else acc.otros += m;
+    if (g.bolsilloId) acc.bolsillos += m; else if (g.deudaId) acc.deudas += m; else if (m < 0) acc.extra -= m; else acc.otros += m;
     acc.n++;
   });
   var filas = [];
   ciclos.forEach(function (c, i) {
     var a = ids[c.id], sig = ciclos[i + 1];
     var total = a.deudas + a.otros, ini = Number(c.monto) || 0;
-    filas.push([String(c.fecha), sig ? String(sig.fecha) : 'ciclo actual', ini, a.extra, a.deudas, a.otros, total, ini + a.extra - total, a.n]);
+    filas.push([String(c.fecha), sig ? String(sig.fecha) : 'ciclo actual', ini, a.extra, a.deudas, a.otros, total, a.bolsillos, ini + a.extra - total - a.bolsillos, a.n]);
   });
-  if (sinCiclo.n) filas.unshift(['(sin ciclo)', '', 0, sinCiclo.extra, sinCiclo.deudas, sinCiclo.otros, sinCiclo.deudas + sinCiclo.otros, 0, sinCiclo.n]);
+  if (sinCiclo.n) filas.unshift(['(sin ciclo)', '', 0, sinCiclo.extra, sinCiclo.deudas, sinCiclo.otros, sinCiclo.deudas + sinCiclo.otros, sinCiclo.bolsillos, 0, sinCiclo.n]);
   filas.reverse();
 
   var sh = ss.getSheetByName('Resumen') || ss.insertSheet('Resumen', 0);
   sh.clear();
-  var cab = ['Inicio del ciclo', 'Siguiente pago', 'Saldo inicial', 'Ingresos extra', 'Deudas', 'Otros gastos', 'Total gastado', 'Disponible', 'N.º gastos'];
+  var cab = ['Inicio del ciclo', 'Siguiente pago', 'Saldo inicial', 'Ingresos extra', 'Deudas', 'Otros gastos', 'Total gastado', 'A bolsillos', 'Disponible', 'N.º movimientos'];
   sh.getRange(1, 1, 1, cab.length).setValues([cab]).setFontWeight('bold');
   sh.setFrozenRows(1);
   if (filas.length) {
     sh.getRange(2, 1, filas.length, 2).setNumberFormat('@');
     sh.getRange(2, 1, filas.length, cab.length).setValues(filas);
-    sh.getRange(2, 3, filas.length, 6).setNumberFormat('$#,##0');
+    sh.getRange(2, 3, filas.length, 7).setNumberFormat('$#,##0');
     sh.getRange(2, 4, filas.length, 1).setFontColor('#059669');
     sh.getRange(2, 5, filas.length, 3).setFontColor('#dc2626');
+    sh.getRange(2, 8, filas.length, 1).setFontColor('#7c3aed');
   }
 }
 
