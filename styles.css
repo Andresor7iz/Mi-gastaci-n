@@ -730,3 +730,12 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
   padding: 7px 12px !important; border-radius: 999px; font-size: 13px;
   background: color-mix(in srgb, var(--bg) 18%, transparent) !important;
 }
+.bolsa-fila { display: flex; align-items: center; gap: 6px; }
+.bolsa-fila .bolsa-cab { flex: 1; min-width: 0; }
+.bolsa-borrar {
+  flex: none; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  border: 0; border-radius: 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger);
+  transition: transform .2s var(--resorte);
+}
+.bolsa-borrar svg { width: 17px; height: 17px; }
+.bolsa-borrar:active { transform: scale(.88); }

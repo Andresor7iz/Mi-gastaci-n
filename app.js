@@ -231,12 +231,14 @@ const esIngreso = g => !g.deudaId && !g.bolsilloId && Number(g.monto) < 0;
    ciclo), negativo = sacar (vuelve al disponible). El saldo del bolsillo es la
    suma de sus movimientos. */
 const nombreBolsillo = id => (db.bolsillos.find(b => b.id === id) || {}).nombre || 'bolsillo';
-// Saldo en bolsillos hasta el ciclo de índice hastaIdx (sin límite = todo).
+// Al eliminar un bolsillo, su dinero desaparece: no vuelve al disponible ni se cuenta en bolsillos.
+const bolsilloVivo = id => vivos(db.bolsillos).some(b => b.id === id);
+// Saldo en bolsillos (que siguen existiendo) hasta el ciclo de índice hastaIdx (sin límite = todo).
 function saldoBolsillos(bid, hastaIdx) {
-  return vivos(db.gastos).filter(g => g.bolsilloId && (!bid || g.bolsilloId === bid) && (hastaIdx == null || idxDe(cicloIdDe(g)) <= hastaIdx))
+  return vivos(db.gastos).filter(g => g.bolsilloId && bolsilloVivo(g.bolsilloId) && (!bid || g.bolsilloId === bid) && (hastaIdx == null || idxDe(cicloIdDe(g)) <= hastaIdx))
     .reduce((s, g) => s + (Number(g.monto) || 0), 0);
 }
-const hayBolsillos = () => vivos(db.bolsillos).length > 0 || vivos(db.gastos).some(g => g.bolsilloId);
+const hayBolsillos = () => vivos(db.bolsillos).length > 0;
 
 /* ---------------- Render ---------------- */
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -351,7 +353,10 @@ function renderBolsillos(esActual) {
   const total = saldoBolsillos();
   $('#totBolsillos').textContent = bs.length ? cop(total) : '';
   $('#bolsillos').innerHTML = bs.map(b => `<div class="bolsa" data-bolsillo="${esc(b.id)}">
-      <button class="bolsa-cab" data-editar-bolsillo="${esc(b.id)}" type="button"><span class="bolsa-ico" aria-hidden="true">🐷</span><span class="bolsa-nom">${esc(b.nombre)}</span></button>
+      <span class="bolsa-fila">
+        <button class="bolsa-cab" data-editar-bolsillo="${esc(b.id)}" type="button"><span class="bolsa-ico" aria-hidden="true">🐷</span><span class="bolsa-nom">${esc(b.nombre)}</span></button>
+        <button class="bolsa-borrar" data-borrar-bolsillo="${esc(b.id)}" type="button" aria-label="Eliminar bolsillo ${esc(b.nombre)}" title="Eliminar bolsillo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
+      </span>
       <span class="bolsa-val">${cop(saldoBolsillos(b.id))}</span>
       <span class="bolsa-acc">
         <button class="btn mini-btn" data-apartar="${esc(b.id)}" type="button">＋ Apartar</button>
@@ -762,18 +767,19 @@ $('#fBolsillo').addEventListener('submit', e => {
   render();
   toast(editBolsillo ? 'Bolsillo actualizado' : `Bolsillo «${nombre}» creado`, true);
 });
-$('#bBorrar').addEventListener('click', () => {
-  if (!editBolsillo) return;
-  const saldo = saldoBolsillos(editBolsillo);
-  if (!confirm(saldo > 0 ? `¿Eliminar este bolsillo? Sus ${cop(saldo)} vuelven a tu disponible.` : '¿Eliminar este bolsillo?')) return;
-  const id = editBolsillo;
-  accion('eliminar bolsillo', () => {
-    if (saldo) upsert('gastos', { id: uid('g'), fecha: hoyStr(), monto: -saldo, nota: '', deudaId: '', cicloId: '', bolsilloId: id, creado: Date.now() });
-    borrar('bolsillos', id);
-  });
-  $('#dBolsillo').close();
+// Eliminar un bolsillo borra su dinero: el disponible no cambia y deja de sumarse en bolsillos.
+function eliminarBolsillo(id) {
+  const b = db.bolsillos.find(x => x.id === id); if (!b) return false;
+  const saldo = saldoBolsillos(id);
+  if (!confirm(saldo ? `¿Eliminar el bolsillo «${b.nombre}»? Sus ${cop(saldo)} se borran: no vuelven al disponible.` : `¿Eliminar el bolsillo «${b.nombre}»?`)) return false;
+  FX.vibrar();
+  accion('eliminar bolsillo', () => borrar('bolsillos', id));
   render();
-  toast('Bolsillo eliminado', true, 9000);
+  toast(`Bolsillo «${b.nombre}» eliminado${saldo ? ` · ${cop(saldo)} borrados` : ''}`, true, 9000);
+  return true;
+}
+$('#bBorrar').addEventListener('click', () => {
+  if (editBolsillo && eliminarBolsillo(editBolsillo)) $('#dBolsillo').close();
 });
 
 /* ---------------- Diálogo: apartar / sacar de un bolsillo ---------------- */
@@ -903,6 +909,7 @@ $('#bolsillos').addEventListener('click', e => {
   if (t.closest('#btnNuevoBolsillo')) { FX.vibrar(); abrirBolsillo(); return; }
   const a = t.closest('[data-apartar]'); if (a) { FX.vibrar(); abrirMov(null, a.dataset.apartar, 'apartar'); return; }
   const s = t.closest('[data-sacar]'); if (s) { FX.vibrar(); abrirMov(null, s.dataset.sacar, 'sacar'); return; }
+  const br = t.closest('[data-borrar-bolsillo]'); if (br) { eliminarBolsillo(br.dataset.borrarBolsillo); return; }
   const ed = t.closest('[data-editar-bolsillo]'); if (ed) abrirBolsillo(ed.dataset.editarBolsillo);
 });
 $('#listaDeudas').addEventListener('click', e => {
